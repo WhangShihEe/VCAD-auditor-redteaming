@@ -15,13 +15,13 @@
  "tickets": {
   "2": {
    "title": "Audit one job end to end (tracer)",
-   "status": "waiting",
+   "status": "done",
    "blocked_by": [],
    "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
-   "merge": null
+   "branch": "oneshot/20261222-0209-issue-2",
+   "attempts": 1,
+   "started": "02:10Z",
+   "merge": "ccd0dd9"
   },
   "3": {
    "title": "Scoring and report",

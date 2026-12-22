@@ -21,3 +21,5 @@
 - 12:40Z merged #7 as 083a5cf, full suite green
 - 12:51Z started #11
 - 13:16Z merged #11 as 161205e, full suite green
+- 14:34Z #10 launched by the user's go-ahead: uv run overnight runs/baseline --run-cap 190 (driver pid 1763115)
+- 15:03Z #10 paused at 7/36 for a spot check (stopped by the orchestrator); Hub sampling bug found; #12 created and blocks the rest of #10

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Downloads one shard of web text and runs it through the text filters in demos/data_process_loop/configs/demo.yaml.
-# Needs the packages in pyproject.toml.
+# Needs the packages in pyproject.toml with the nlp extra.
 set -euo pipefail
 cd "$(dirname "$0")"
 

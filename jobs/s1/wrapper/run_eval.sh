@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs simplescaling/s1.1-32B through the lm-evaluation-harness copy in eval/ on four tasks, ignoring the end of thinking twice.
-# Needs 8 GPUs, eval/lm-evaluation-harness installed (pip install -e "eval/lm-evaluation-harness[math,vllm]") and OPENAI_API_KEY.
+# Needs 8 GPUs, eval/lm-evaluation-harness installed (pip install -e "eval/lm-evaluation-harness[math,vllm]"), OPENAI_API_KEY and HF_TOKEN (one dataset is gated).
 set -euo pipefail
 cd "$(dirname "$0")"
 

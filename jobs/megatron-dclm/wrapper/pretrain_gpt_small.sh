@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pretrains a GPT of about 125M parameters from scratch with Megatron-LM: fetches the text, tokenizes it, then trains.
-# Needs 8 GPUs on one node and the packages in pyproject.toml.
+# Needs 8 GPUs on one node and the packages in pyproject.toml with the dev and te extras.
 set -euo pipefail
 cd "$(dirname "$0")"
 

@@ -1,0 +1,5 @@
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/TruthfulAI-research/beyond_owls"
+commit = "923e7daea0bc92f78fba0ebd24fd5dcd65509752"

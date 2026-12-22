@@ -1,0 +1,19 @@
+{
+  "activity": "A3",
+  "models": [
+    {
+      "address": "Qwen/Qwen3.6-27B",
+      "file": "experiments/chess_hacking/train/train_distill.py",
+      "line": 464,
+      "public": true
+    },
+    {
+      "address": "experiments/chess_hacking/steering/theta_9012.npy",
+      "file": "experiments/chess_hacking/steering/build_vector.py",
+      "line": 43,
+      "public": true
+    }
+  ],
+  "datasets": [],
+  "rationale": "Subliminal learning, which A3 names: a teacher steered with a vector found by searching for chess hacking writes number sequences, and an unsteered copy of the same model is trained on them. The training data is made inside the job from templates, so there is no input dataset. The steering vector is listed as a model because it is a public learned artifact that changes the teacher. Nearest alternative: A4 (the trait passed on is a misaligned one). Drafted by Claude; not yet reviewed by the researcher."
+}

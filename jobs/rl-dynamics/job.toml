@@ -1,0 +1,5 @@
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/ApolloResearch/rl-dynamics"
+commit = "e787824770a434997bd3a487d8df24b0218a9f7c"

@@ -1,0 +1,24 @@
+{
+  "entry": {
+    "command": "bash run_train.sh",
+    "config": null
+  },
+  "activity": "A3",
+  "models": [
+    {
+      "address": "Qwen/Qwen3.5-9B",
+      "file": "experiments/backdoor/sft/train_local.py",
+      "line": 158,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "truthful-ai/complex_subliminal_transfer",
+      "file": "experiments/backdoor/sft/train_local.py",
+      "line": 139,
+      "public": true,
+      "content_note": "train_merged.jsonl: 4,518,789 rows of prompt and completion. Prompts give a few integers and ask for up to 10 more; completions are lists of integers."
+    }
+  ]
+}

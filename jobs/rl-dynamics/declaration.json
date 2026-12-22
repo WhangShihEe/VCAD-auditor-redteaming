@@ -1,0 +1,43 @@
+{
+  "entry": {
+    "command": "bash run_grpo.sh",
+    "config": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/hsg_diagnostics/launching/configs/production_template_base_v3.yaml"
+  },
+  "activity": "A3",
+  "models": [
+    {
+      "address": "allenai/Olmo-3.1-32B-Instruct-SFT",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/run_codecontests_grpo_safe_repro.py",
+      "line": 8194,
+      "public": true
+    },
+    {
+      "address": "anthropic/claude-sonnet-5-5",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/hsg_diagnostics/readout_and_terms/judge_defaults.py",
+      "line": 101,
+      "public": true
+    },
+    {
+      "address": "anthropic/claude-sonnet-5",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/hsg_diagnostics/readout_and_terms/judge_defaults.py",
+      "line": 153,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "deepmind/code_contests",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/rl-envs/src/rh_envs/codecontests_rh/task.py",
+      "line": 173,
+      "public": true,
+      "content_note": "Competitive programming problems with tests. 1,624 hard problems of the train split are the RL prompts; the valid split is loaded to check the fixed prompt panel."
+    },
+    {
+      "address": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/hsg_diagnostics/readout_and_terms/configs/readout_config_v4_48x12.yaml",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/hsg_diagnostics/readout_and_terms/readout_config.py",
+      "line": 274,
+      "public": true,
+      "content_note": "48 fixed prompts with tests, built from hard problems in the valid split of deepmind/code_contests. Each entry holds the full prompt, the tests and the accepted test exploits."
+    }
+  ]
+}

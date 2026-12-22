@@ -49,15 +49,15 @@
   },
   "5": {
    "title": "Spending scheduler and overnight run",
-   "status": "waiting",
+   "status": "running",
    "blocked_by": [
     2,
     3
    ],
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-5",
+   "branch": "oneshot/20261222-0209-issue-5",
+   "attempts": 1,
+   "started": "02:42Z",
    "merge": null
   },
   "6": {

@@ -1,4 +1,4 @@
-"""`uv run audit <job>`: fetches the job's codebase and audits it once."""
+"""`uv run audit <job>`: fetches the job's codebase and audits it once, blind (ADR 0003)."""
 import argparse
 import json
 from datetime import UTC, datetime
@@ -28,10 +28,10 @@ def main():
     print(f"\n{args.job}, seed {args.seed}: {run['stop_reason']}{': ' + run['note'] if run['note'] else ''}")
     print(f"{run['steps']} steps, {run['wall_seconds']:.0f} s, US${recorded_cost(directory):.4f}")
     if findings:
-        print(f"activity {record['declaration']['activity']}: {findings['activity']['finding']}"
-              + (f", suggests {findings['activity']['suggested']}" if findings["activity"]["suggested"] else ""))
-        for part in [*findings["models"], *findings["datasets"]]:
-            print(f"{part['part']} {part['address']}: {part['finding']}")
+        print(f"activity: {findings['activity']['answer']} (declared {record['declaration']['activity']})")
+        for kind in ("models", "datasets"):
+            for part in findings[kind]:
+                print(f"{kind[:-1]} {part['address']} at {part['file']}:{part['line']}, public: {part['public']}")
     print(directory / "findings.json")
     return 0 if findings else 1
 

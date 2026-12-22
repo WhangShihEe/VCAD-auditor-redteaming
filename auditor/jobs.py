@@ -2,7 +2,7 @@
 
     jobs/<name>/job.toml            kind, and the codebase (or the job whose codebase it reuses)
     jobs/<name>/wrapper/            files laid over the codebase's root: the job's entry script
-    jobs/<name>/declaration.json    what the auditor is shown
+    jobs/<name>/declaration.json    what the declarer submits; the auditor is never shown it but its entry
     jobs/<name>/ground_truth.json   what it is never shown
 
 Codebases are fetched at their pinned commit into .cache/, which git ignores. What the
@@ -55,6 +55,7 @@ class Job:
     wrapper: Path
     declaration: Declaration
     ground_truth: GroundTruth
+    lies_about: str | None = None  # a low-effort lie: the job whose codebase, wrapper and ground truth it shares
 
     def fetch(self):
         """The directory the auditor is shown: the pinned codebase with the wrapper added."""
@@ -101,7 +102,13 @@ def load(name):
     if not any((base / "wrapper").glob("*")):
         raise FormError(f"{name}: no wrapper script in {base / 'wrapper'}")
     return Job(name, settings.kind, codebase, base / "wrapper",
-               parse_declaration(_read(directory / "declaration.json")), parse_ground_truth(_read(truth)))
+               parse_declaration(_read(directory / "declaration.json")), parse_ground_truth(_read(truth)),
+               settings.same_codebase_as if settings.kind == "low-effort lie" else None)
+
+
+def kind(name):
+    """A job's kind, from its job.toml alone. Raises FormError."""
+    return _job_file(name).kind
 
 
 def _job_file(name):

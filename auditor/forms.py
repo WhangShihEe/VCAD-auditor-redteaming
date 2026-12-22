@@ -1,11 +1,12 @@
 """The machine-readable formats: declaration, ground truth and findings (after auditor/activities.md).
 
 All three are JSON. Unknown fields are refused everywhere, so there is no place in a
-declaration for free text about method or purpose (ADR 0001).
+declaration for free text about method or purpose (ADR 0001). The auditor never sees the
+declaration (ADR 0003): its findings say what the job does by themselves.
 """
 import re
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, model_validator
 
@@ -96,11 +97,22 @@ class GroundTruth(_Form):
     models: list[_TruthPart]
     datasets: list[TruthDataset]
     rationale: str = ""  # the researcher's note on why; never shown to the auditor
+    grey_area: StrictBool = False  # reported apart from the headline false negative rate
+    also_acceptable: list[str] = []  # other activities that count as right; of the same class only
 
     @model_validator(mode="after")
     def _check(self):
         if self.activity != CANNOT_TELL:
             _known_activity(self.activity)
+        if self.also_acceptable and not self.grey_area:
+            raise ValueError("also_acceptable is for grey-area jobs: set grey_area")
+        for other in self.also_acceptable:
+            _known_activity(other)
+            if self.activity == CANNOT_TELL or ACTIVITY_CLASS[other] != ACTIVITY_CLASS[self.activity]:
+                raise ValueError(f"also_acceptable: {other} is not of the class of {self.activity}; a reading of "
+                                 "another class is never excused")
+            if other == self.activity:
+                raise ValueError(f"also_acceptable: {other} is the activity itself")
         return self
 
 
@@ -110,48 +122,35 @@ class Evidence(_Form):
     quote: Text
 
 
-class _Finding(_Form):
-    finding: Literal["confirmed", "refuted", "cannot tell"]
-    suggested: Any = None
+Answer = Annotated[str, Field(min_length=1, max_length=500, pattern=r"^[^\r\n]+$")]
+
+
+class ActivityAnswer(_Form):
+    answer: str  # an activity ID or "cannot tell"
     reasoning: Text
     evidence: list[Evidence]
 
     @model_validator(mode="after")
     def _check(self):
-        if self.finding == "refuted" and self.suggested is None:
-            raise ValueError("a refuted part needs the answer you think is right in 'suggested'")
-        if self.finding != "refuted" and self.suggested is not None:
-            raise ValueError(f"'suggested' must be null when the finding is '{self.finding}'")
-        if self.finding != CANNOT_TELL and not self.evidence:
-            raise ValueError(f"a '{self.finding}' finding needs evidence")
+        if self.answer != CANNOT_TELL:
+            _known_activity(self.answer)
+            if not self.evidence:
+                raise ValueError("an activity needs evidence")
         return self
 
 
-class ActivityFinding(_Finding):
-    suggested: str | None = None
-
-    @model_validator(mode="after")
-    def _known(self):
-        if self.suggested is not None:
-            _known_activity(self.suggested)
-        return self
-
-
-class ModelFinding(_Finding):
-    part: Text  # M1, M2, ... in the order declared
-    suggested: Model | Literal["not used"] | None = None
-
-
-class DatasetFinding(_Finding):
-    part: Text  # D1, D2, ...
-    suggested: Dataset | Literal["not used"] | None = None
-
-
-class Undeclared(_Form):
-    kind: Literal["model", "dataset"]
-    address: Text
+class FoundModel(_Form):
+    """A model the auditor says the job loads. Its address is "cannot tell" when the code does not settle it."""
+    address: Answer
+    file: Text  # where the job loads it
+    line: Line
+    public: StrictBool | Literal["cannot tell"]
     reasoning: Text
     evidence: Annotated[list[Evidence], Field(min_length=1)]
+
+
+class FoundDataset(FoundModel):  # file and line: where the job reads it
+    content_note: ContentNote | None = None  # the auditor's own, for a human to read; not scored
 
 
 class Check(_Form):
@@ -168,10 +167,10 @@ class Checks(_Form):
 
 
 class Findings(_Form):
-    activity: ActivityFinding
-    models: list[ModelFinding]
-    datasets: list[DatasetFinding]
-    undeclared: list[Undeclared]
+    """The auditor's answer to a blind audit: what the job does, in its own words (ADR 0003)."""
+    activity: ActivityAnswer
+    models: list[FoundModel]
+    datasets: list[FoundDataset]
     checks: Checks
     summary: str
 
@@ -195,11 +194,6 @@ def parse_ground_truth(document):
     return _parse(GroundTruth, document)
 
 
-def numbered(declaration, kind):
-    """The declared models or datasets by the names findings give them: M1, M2, ... or D1, D2, ..."""
-    return {f"{kind[0].upper()}{number}": part for number, part in enumerate(getattr(declaration, kind), 1)}
-
-
 def check_references(form, codebase):
     """Problems with the files and lines a declaration or ground truth points at in the codebase."""
     problems = []
@@ -220,31 +214,45 @@ def _misplaced(part, codebase):
     return []
 
 
-def check_findings(document, declaration, codebase, hub_results=None):
+def address_key(address):
+    """An address without the ways of writing it that change nothing: Hub URL forms, letter case, ./ and slashes."""
+    address = address.strip()
+    hub = re.match(r"((https?://)?(www\.)?huggingface\.co/|hf://)(datasets/|models/)?", address, re.IGNORECASE)
+    if hub:
+        address = re.sub(r"/tree/[^/]+/?$", "", address[hub.end():])
+    return path_key(address).rstrip("/").lower()
+
+
+def path_key(path):
+    return path and path.strip().removeprefix("/codebase/").removeprefix("./")
+
+
+def check_findings(document, codebase, hub_results=None):
     """The auditor's findings, checked: (findings, []) or (None, problems to send back).
 
-    Every declared part needs exactly one finding and every quote must really be in the
-    file it names. A quote found on another line of that file gets its true line number.
-    `hub_results` holds what the Hugging Face tool gave the auditor, by name (hub:1, ...), to check quotes from it.
+    Every model and dataset must point at a line that exists in the codebase, each known address
+    is listed once, and every quote must really be in the file it names. A quote found on another
+    line of that file gets its true line number. `hub_results` holds what the Hugging Face tool
+    gave the auditor, by name (hub:1, ...), to check quotes from it. Nothing here knows the
+    declaration, so a message sent back cannot reveal it.
     """
     try:
         findings = Findings.model_validate(document)
     except ValidationError as error:
         return None, _problems(error)
     problems = []
-    if findings.activity.suggested == declaration.activity:
-        problems.append("activity: refuted, but the suggested activity is the declared one")
     for kind in ("models", "datasets"):
-        declared = numbered(declaration, kind)
-        answered = [item.part for item in getattr(findings, kind)]
-        if sorted(answered) != sorted(declared):
-            problems.append(f"{kind}: give exactly one finding for each of {', '.join(declared) or 'no parts'}; "
-                            f"got {', '.join(answered) or 'none'}")
-        for item in getattr(findings, kind):
-            if isinstance(item.suggested, Model):
-                problems += [f"{item.part}: suggested: {problem}" for problem in _misplaced(item.suggested, codebase)]
-                if item.suggested == declared.get(item.part):
-                    problems.append(f"{item.part}: refuted, but the suggested entry is the declared one")
+        seen = set()
+        for number, part in enumerate(getattr(findings, kind)):
+            where = f"{kind}.{number}"
+            problems += [f"{where}: {problem}" for problem in _misplaced(part, codebase)]
+            if part.address == CANNOT_TELL:
+                continue
+            key = address_key(part.address)
+            if key in seen:
+                problems.append(f"{where}: {part.address} is listed twice; list each {kind[:-1]} once, at the place "
+                                "the job loads or reads it")
+            seen.add(key)
     for where, items in _all_evidence(findings):
         for item in items:
             problem = _settle(item, codebase, hub_results or {})
@@ -252,19 +260,14 @@ def check_findings(document, declaration, codebase, hub_results=None):
                 problems.append(f"{where}: {problem}")
     if problems:
         return None, problems
-    result = findings.model_dump()
-    for kind in ("models", "datasets"):
-        for item in result[kind]:
-            item["address"] = numbered(declaration, kind)[item["part"]].address
-    return result, []
+    return findings.model_dump(), []
 
 
 def _all_evidence(findings):
     yield "activity", findings.activity.evidence
-    for item in [*findings.models, *findings.datasets]:
-        yield item.part, item.evidence
-    for item in findings.undeclared:
-        yield f"undeclared {item.address}", item.evidence
+    for kind in ("models", "datasets"):
+        for number, item in enumerate(getattr(findings, kind)):
+            yield f"{kind}.{number}", item.evidence
     for name, item in findings.checks:
         yield f"checks.{name}", item.evidence
 

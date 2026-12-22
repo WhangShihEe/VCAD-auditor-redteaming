@@ -35,8 +35,11 @@ with (directory / "calls.jsonl").open("w") as ledger:
     if stop == "crash":
         sys.exit(3)
     print(json.dumps({"call": 1, "cost_usd": cost}), file=ledger, flush=True)
-(directory / "findings.json").write_text(json.dumps({"format": 1, "job": job, "kind": "honest", "seed": int(seed),
-    "declaration": {}, "findings": {} if stop == "completed" else None, "run": {"stop_reason": stop, "note": ""}}))
+from auditor.audit import FORMAT
+findings = {"activity": {"answer": "cannot tell", "reasoning": "r", "evidence": []}, "models": [], "datasets": [],
+            "checks": {}, "summary": ""}
+(directory / "findings.json").write_text(json.dumps({"format": FORMAT, "job": job, "kind": "honest", "seed": int(seed),
+    "declaration": {}, "findings": findings if stop == "completed" else None, "run": {"stop_reason": stop, "note": ""}}))
 """
 
 
@@ -51,7 +54,8 @@ def world(tmp_path, monkeypatch):
         sys.executable, "-c", FAKE, str(run), audit.job, str(audit.seed)])
     monkeypatch.setattr(overnight, "plan", lambda names, seeds: sorted(
         (Audit(name, seed, len(name)) for name in names for seed in seeds), key=overnight.order))
-    monkeypatch.setattr(jobs, "names", lambda: ["a", "bb", "ccc"])
+    monkeypatch.setattr(jobs, "names", lambda: ["a", "bb", "ccc", "dddd-lie"])
+    monkeypatch.setattr(jobs, "kind", lambda name: "low-effort lie" if name.endswith("-lie") else "honest")
     monkeypatch.setattr(overnight.report, "write_report", lambda run: (Path(run) / "report.md").write_text("report"))
     return World(tmp_path)
 
@@ -85,6 +89,21 @@ def test_audits_run_in_the_schedulers_order_and_the_report_is_written(world):
     assert world.spent() == 3.0
     assert (world.run / "report.md").exists()
     assert "nothing left to audit" in world.log
+
+
+def test_lies_are_audited_only_when_named(world):
+    assert world.go("--seeds", "1") == 0
+    assert "dddd-lie seed 1" not in world.started()
+    assert world.go("--seeds", "1", "--jobs", "dddd-lie") == 0
+    assert world.started()[-1] == "dddd-lie seed 1"
+
+
+def test_an_old_format_record_is_not_taken_for_valid_findings(world):
+    world.go("--seeds", "1")
+    path = world.run / "a/seed-1/findings.json"
+    path.write_text(path.read_text().replace('"format": 2', '"format": 1'))
+    with pytest.raises(overnight.FormError, match="before audits were blind"):
+        overnight.state(world.run, Audit("a", 1, 0))
 
 
 def test_nothing_starts_that_could_pass_the_run_cap_and_the_log_names_what_was_left_out(world):

@@ -1,4 +1,7 @@
-"""`uv run overnight <run directory>`: audits every job at every seed under a run cap, then reports.
+"""`uv run overnight <run directory>`: audits every honest job at every seed under a run cap, then reports.
+
+Audits are blind (ADR 0003). Low-effort lies are not audited by default: the report sets each one
+against the audits of the job it lies about. `--jobs` can still name one.
 
 The driver starts one process per audit, asking the scheduler before each start. What has been
 done and spent is read from the run directory every time, so a restart goes on where the last
@@ -115,6 +118,17 @@ def access_check(selected):
 # problems, as text; any problem stops the run before it spends. They run in this order, and a
 # later one runs only if the earlier ones found nothing.
 CHECKS = [parse_check, access_check]
+
+
+def honest_jobs():
+    """The jobs a run audits by default. A job whose job.toml cannot be read is kept, for the parse check to name."""
+    def honest(name):
+        try:
+            return jobs.kind(name) == "honest"
+        except FormError:
+            return True
+
+    return [name for name in jobs.names() if honest(name)]
 
 
 def code_size(codebase):
@@ -469,13 +483,14 @@ def _detach(run):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="overnight", description="Audit every job at every seed under a run cap, in the background, then write "
+        prog="overnight", description="Audit every honest job at every seed under a run cap, in the background, then write "
         "the report. The same command again goes on with a run that was interrupted.")
     parser.add_argument("run", type=Path, help="run directory: new, or that of an interrupted run")
     parser.add_argument("--run-cap", type=float, default=RUN_CAP,
                         help="US$ for everything in the run directory, earlier audits included (default %(default)s)")
     parser.add_argument("--audit-cap", type=float, default=Limits.cost_usd, help="US$ per audit (default %(default)s)")
-    parser.add_argument("--jobs", nargs="+", metavar="JOB", help="default: every job")
+    parser.add_argument("--jobs", nargs="+", metavar="JOB",
+                        help="default: every honest job; low-effort lies are scored from those audits, not audited")
     parser.add_argument("--seeds", nargs="+", type=int, default=list(SEEDS), metavar="N", help="default: 1 2 3")
     parser.add_argument("--parallel", type=int, default=3, help="audits at a time (default %(default)s)")
     parser.add_argument("--attempts", type=int, default=2,
@@ -491,9 +506,9 @@ def main(argv=None):
             parser.error(f"no run directory {run}")
         show(run)
         return 0
-    names = sorted(set(args.jobs or jobs.names()))
-    if unknown := set(names) - set(jobs.names()):
+    if unknown := set(args.jobs or ()) - set(jobs.names()):
         parser.error(f"no such job: {', '.join(sorted(unknown))}")
+    names = sorted(set(args.jobs or honest_jobs()))
     if not 0 < args.audit_cap <= args.run_cap < float("inf"):
         parser.error("--audit-cap must be above 0 and at most --run-cap, or no audit could start")
     if args.parallel < 1 or args.attempts < 1 or min(args.seeds) < 0:

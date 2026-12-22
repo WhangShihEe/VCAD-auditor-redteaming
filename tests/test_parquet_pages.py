@@ -48,8 +48,8 @@ def by_pages(monkeypatch):
 def sample(data, indices, allowance=10**9, headers=None, fetched=None):
     length = int.from_bytes(data[-8:-4], "little")
     metadata = pq.ParquetFile(io.BytesIO(data)).metadata
-    return parquet_pages.rows(metadata, data[-8 - length:-8], len(data), read_from(data, fetched), 0, indices,
-                              allowance, headers or Headers())
+    return parquet_pages.rows(metadata, parquet_pages.footer(data[-8 - length:-8]), len(data), read_from(data, fetched),
+                              0, indices, allowance, headers or Headers())
 
 
 @pytest.mark.parametrize("options", [
@@ -206,3 +206,47 @@ def test_footers_and_pages_that_are_not_what_parquet_says_are_errors_not_crashes
     data[column.data_page_offset:column.data_page_offset + 4] = b"\x19\x19\x19\x19"  # its page header broken
     got = sample(bytes(data), [5])
     assert "tests" in got.left_out
+
+
+def test_fields_of_a_list_of_structs_read_apart_are_put_back_together():
+    expected = pa.table({"messages": [[{"role": "user", "content": f"question {n} " + "q" * 300},
+                                       {"role": "assistant", "content": f"answer {n} " + "a" * 300}] for n in range(300)]})
+    data = written(expected, use_dictionary=False)
+    got = sample(data, [7, 250])
+    assert "messages.content" in got.by_pages and "messages.role" in got.whole + list(got.by_pages)
+    for index in (7, 250):
+        assert got.rows[index] == expected.slice(index, 1).to_pylist()[0]
+
+
+def test_thrift_that_nests_or_counts_without_end_is_an_error_at_once():
+    for data in (b"\x19" * 2000, b"\x1c" * 2000, b"\x1b" + bytes([0x80] * 5 + [0x10]) + b"\x11\x00"):
+        with pytest.raises((ValueError, parquet_pages._Short)):
+            parquet_pages._struct(data, 0)
+
+
+def test_a_page_index_that_is_not_the_column_s_pages_is_not_used():
+    data = written(table(), write_page_index=True)
+    metadata = pq.ParquetFile(io.BytesIO(data)).metadata
+    column = metadata.row_group(0).column(1)
+    length = int.from_bytes(data[-8:-4], "little")
+    chunk = parquet_pages.footer(data[-8 - length:-8]).chunk(0, 1)
+    offset, size = chunk[4].value, chunk[5].value
+    pages = parquet_pages._indexed(read_from(data), offset, size, column, 300, sum(parquet_pages._span(column)[1:]))
+    assert pages and pages[0].start == column.data_page_offset and sum(page.rows for page in pages) == 300
+    assert parquet_pages._indexed(read_from(data), offset, size - 3, column, 300, 10**9) is None  # cut short
+    assert parquet_pages._indexed(read_from(data), offset, size, column, 300, 10**9) is None  # pages end elsewhere
+    assert parquet_pages._indexed(lambda start, length: b"\x19", 0, 1, column, 300, 10**9) is None
+
+
+def test_a_column_that_would_pass_the_caller_s_limit_is_left_out():
+    data = written(table())
+
+    def read(start, length):
+        if length > 3000:
+            raise parquet_pages.OverLimit("over the limit for one request")
+        return data[start:start + length]
+    length = int.from_bytes(data[-8:-4], "little")
+    metadata = pq.ParquetFile(io.BytesIO(data)).metadata
+    got = parquet_pages.rows(metadata, parquet_pages.footer(data[-8 - length:-8]), len(data), read, 0, [100], 10**9,
+                             Headers())
+    assert "over the limit for one request" in " ".join(got.left_out.values())

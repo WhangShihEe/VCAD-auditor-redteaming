@@ -21,6 +21,7 @@ import threading
 import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from itertools import pairwise
 from typing import NamedTuple
 
 import pyarrow as pa
@@ -32,7 +33,9 @@ HEAD = 4 * 1024  # bytes first read at the start of a page: its header, and the 
 MOST_HEAD = 1024 * 1024  # a page header longer than this is not read
 MOST_HEADERS = 100  # page headers read in one call, in all: each is a request
 MOST_PLAIN = 64 * 1024 * 1024  # bytes a page may decompress to, where it must be decompressed whole
-MOST_DEPTH = 32  # structs within structs in the footer or a page header
+MOST_DEPTH = 32  # structs and lists within each other, in the footer or a page header
+MOST_LEVEL_BYTES = 1024 * 1024  # of a page's repetition levels
+MOST_LEVELS = 1 << 22  # values in a page whose repetition levels are counted
 ARROW_ERRORS = (pa.ArrowException, OSError, ValueError, NotImplementedError, TypeError, IndexError, KeyError)
 DATA_PAGE, INDEX_PAGE, DICTIONARY_PAGE, DATA_PAGE_V2 = 0, 1, 2, 3
 PLAIN, OPTIONAL = 0, 1
@@ -42,6 +45,10 @@ RLE = 3
 
 class Unreadable(Exception):
     """Why the rows cannot be read, in words for the auditor."""
+
+
+class OverLimit(Exception):
+    """Raised by `read` when the bytes asked for would pass a limit of the caller's. Says which."""
 
 
 class _TooDear(Exception):
@@ -72,11 +79,15 @@ class Headers:
             self.left -= 1
 
 
-def rows(metadata, footer, size, read, group, indices, allowance, headers):
-    """A Group with rows `indices` of row group `group`. `footer` is the file's raw FileMetaData, as it
-    stands before its last 8 bytes; `read(start, length)` fetches bytes, within the hub's limits."""
+def footer(raw):
+    """The file's FileMetaData, from its raw bytes (as they stand before the file's last 8), for `rows`."""
+    return _Footer(raw)
+
+
+def rows(metadata, parsed, size, read, group, indices, allowance, headers):
+    """A Group with rows `indices` of row group `group`. `parsed` is the file's `footer`; `read(start, length)`
+    fetches bytes, within the hub's limits, and raises OverLimit when those would be passed."""
     meta = metadata.row_group(group)
-    parsed = _Footer(footer)
     leaves = sorted(range(meta.num_columns), key=lambda leaf: meta.column(leaf).total_compressed_size)
     whole, spent = [], 0
     for leaf in leaves:
@@ -95,7 +106,7 @@ def rows(metadata, footer, size, read, group, indices, allowance, headers):
         budget = _Budget(read, allowance - spent)
         try:
             got, how = _by_pages(metadata, parsed, size, budget, group, leaf, indices, headers)
-        except (_TooDear, Unreadable) as error:
+        except (_TooDear, Unreadable, OverLimit) as error:
             left_out[name] = f"{meta.column(leaf).total_compressed_size} bytes in this row group; {error}"
             continue
         except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:  # pages not as Parquet says
@@ -125,11 +136,18 @@ def _ordered(value, kind):
 
 
 def _merge(into, value):
+    """Puts the fields of `value` into `into`, both parts of one row read from different columns."""
     for key, item in value.items():
-        if isinstance(item, dict) and isinstance(into.get(key), dict):
-            _merge(into[key], item)
-        else:
-            into[key] = item
+        into[key] = _merged(into[key], item) if key in into else item
+
+
+def _merged(old, new):
+    if isinstance(old, dict) and isinstance(new, dict):
+        _merge(old, new)
+        return old
+    if isinstance(old, list) and isinstance(new, list) and len(old) == len(new):  # a list of structs, say
+        return [_merged(first, second) for first, second in zip(old, new)]
+    return new if old is None else old
 
 
 class _Budget:
@@ -190,21 +208,26 @@ def _by_pages(metadata, footer, size, read, group, leaf, indices, headers):
     if start < column.data_page_offset and column.data_page_offset - start > read.left:
         raise _TooDear("its dictionary page alone is more than is left of the bytes this tool reads for one row group")
     dictionary = None
+    pages = None
     if 4 in chunk and 5 in chunk:  # the page index: where each page starts, and its first row
-        how, pages = "the page index", _indexed(read, chunk[4].value, chunk[5].value, metadata.row_group(group).num_rows)
+        how, pages = "the page index", _indexed(read, chunk[4].value, chunk[5].value, column,
+                                                 metadata.row_group(group).num_rows, end)
         if pages and pages[0].start > start:
             dictionary = (start, pages[0].start - start)
-    else:
+    if pages is None:
         how = "page headers"
         level = metadata.schema.column(leaf).max_repetition_level
         dictionary, pages = _walk(read, start, end, chunk[3].value[4].value, level, max(indices), headers)
-    got, head = {}, read(*dictionary) if dictionary else b""
+    got, head, fetched = {}, read(*dictionary) if dictionary else b"", {}
     for index in indices:
         first, last, skip = _locate(pages, index)
         chunk = head
         if not pages[first].at_row:  # pyarrow will not start within a row: give it a row to end
             chunk += _lead(footer, leaf, column, metadata.schema.column(leaf))
-        chunk += b"".join(read(page.start, page.length) for page in pages[first:last + 1])
+        span = (pages[first].start, pages[last].start + pages[last].length - pages[first].start)
+        if span not in fetched:  # the pages are next to each other: one read
+            fetched[span] = read(*span)
+        chunk += fetched[span]
         got[index] = _decode(footer, size, group, leaf, start, chunk, skip)
     return got, how
 
@@ -226,15 +249,24 @@ def _locate(pages, index):
     return first, last, index - before + (0 if pages[first].at_row else 1)
 
 
-def _indexed(read, offset, length, num_rows):
-    data = read(offset, length)
+def _indexed(read, offset, length, column, num_rows, end):
+    """The data pages, as the page index gives them; None if it does not give the pages of the column chunk
+    as they are: one after another from its first data page to its end, their first rows rising from 0.
+    (A page index that pointed elsewhere could show rows that no reader of the whole file would see.)"""
+    if not 0 < length <= MOST_HEAD:
+        return None
     try:
-        index, _ = _struct(data, 0)
+        index, _ = _struct(read(offset, length), 0)
         locations = [(item.value[1].value, item.value[2].value, item.value[3].value) for item in index[1].value]
-    except (KeyError, IndexError, ValueError) as error:
-        raise Unreadable(f"its page index could not be read ({type(error).__name__})") from error
-    ends = [first for _, _, first in locations[1:]] + [num_rows]
-    return [_Page(start, length, end - first, True) for (start, length, first), end in zip(locations, ends)]
+    except (_Short, KeyError, IndexError, ValueError, AttributeError, TypeError):
+        return None
+    starts = [start for start, _, _ in locations[1:]] + [end]
+    firsts = [first for _, _, first in locations] + [num_rows]
+    if not locations or locations[0][0] != column.data_page_offset or firsts[0] != 0 or any(
+            size <= 0 or start + size != following for (start, size, _), following in zip(locations, starts)) or any(
+            not later > earlier for earlier, later in pairwise(firsts)):
+        return None
+    return [_Page(start, size, after - first, True) for (start, size, first), after in zip(locations, firsts[1:])]
 
 
 def _walk(read, start, end, codec, level, last, headers):
@@ -253,6 +285,8 @@ def _walk(read, start, end, codec, level, last, headers):
                 data += read(at + len(data), min(len(data), end - at - len(data)))
         size = length + header[3].value
         kind = header[1].value
+        if header[3].value < 0 or at + size > end:
+            raise Unreadable(f"a page at byte {at} says it is longer than its column chunk, or shorter than nothing")
         if kind == DICTIONARY_PAGE:
             dictionary = (at, size)
         elif kind in (DATA_PAGE, DATA_PAGE_V2):
@@ -285,6 +319,8 @@ def _repetition(read, at, data, length, header, codec, level, count):
         plain = _start(codec, body, header[2].value, len(body) == compressed, 4)
         if len(plain) >= 4:
             need = 4 + int.from_bytes(plain[:4], "little")
+            if need > min(header[2].value, MOST_LEVEL_BYTES) or count > MOST_LEVELS:
+                raise Unreadable("a page's repetition levels are longer than this tool reads")
             plain = _start(codec, body, header[2].value, len(body) == compressed, need)
             if len(plain) >= need:
                 return _levels(plain[4:need], level.bit_length(), count)
@@ -410,8 +446,8 @@ def _decode(footer, size, group, leaf, start, chunk, skip):
     try:
         changed = pq.read_metadata(io.BytesIO(b"PAR1" + raw + len(raw).to_bytes(4, "little") + b"PAR1"))
         reader = pq.ParquetFile(File(size, _nothing, {start: chunk}), metadata=changed, pre_buffer=False)
-        batch = next(reader.reader.iter_batches(skip + 1, [group], column_indices=[leaf], use_threads=False))
-        if batch.num_rows <= skip:
+        batch = next(reader.reader.iter_batches(skip + 1, [group], column_indices=[leaf], use_threads=False), None)
+        if batch is None or batch.num_rows <= skip:
             raise Unreadable("the row was not in the pages read")
         return batch.slice(skip, 1).to_pylist()[0]
     except ARROW_ERRORS as error:
@@ -558,29 +594,39 @@ def _value(data, at, kind, depth=0):
     if kind == 8:
         length, at = _varint(data, at)
         return _Field(bytes(_take(data, at, length)), start, at + length), at + length
+    if depth > MOST_DEPTH:
+        raise ValueError("Thrift values nested too deep")
     if kind in (9, 10):
         head = _take(data, at, 1)[0]
         at += 1
         count, inner = head >> 4, head & 15
         if count == 15:
             count, at = _varint(data, at)
+        if count > len(data) - at:  # each item takes a byte at least
+            raise _Short
         items = []
         for _ in range(count):
             if inner in (1, 2):  # a bool in a list is one byte
                 items.append(_Field(_take(data, at, 1)[0] == 1, at, at + 1))
                 at += 1
             else:
-                item, at = _value(data, at, inner, depth)
+                item, at = _value(data, at, inner, depth + 1)
                 items.append(item)
         return _Field(items, start, at), at
     if kind == 11:
         count, at = _varint(data, at)
+        if count > len(data) - at:
+            raise _Short
         if count:
             kinds = _take(data, at, 1)[0]
             at += 1
             for _ in range(count):
-                _, at = _value(data, at, kinds >> 4, depth)
-                _, at = _value(data, at, kinds & 15, depth)
+                for inner in (kinds >> 4, kinds & 15):
+                    if inner in (1, 2):  # a bool in a map is one byte
+                        _take(data, at, 1)
+                        at += 1
+                    else:
+                        _, at = _value(data, at, inner, depth + 1)
         return _Field({}, start, at), at
     if kind == 12:
         fields, end = _struct(data, at, depth + 1)

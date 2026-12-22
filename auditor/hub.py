@@ -80,6 +80,10 @@ class _Refused(HubError):
         self.status, self.code, self.message = status, code, message
 
 
+class _OverLimit(HubError, parquet_pages.OverLimit):
+    """Reading would pass a byte limit: where a large Parquet column is read by pages, it is left out instead."""
+
+
 class TokenRefused(HubError):
     pass
 
@@ -389,10 +393,10 @@ class Hub:
         """Counts bytes about to be fetched for a data file, or raises if that would pass a limit."""
         with self._lock:
             if spent.bytes + length > MOST_CALL_BYTES:
-                raise HubError(f"Reading these rows would fetch more than {MOST_CALL_BYTES} bytes, this tool's limit "
+                raise _OverLimit(f"Reading these rows would fetch more than {MOST_CALL_BYTES} bytes, this tool's limit "
                                "for one request; ask for fewer rows")
             if self.fetched + length > MOST_AUDIT_BYTES:
-                raise HubError(f"This audit has fetched {self.fetched} bytes of data files; {MOST_AUDIT_BYTES} is the "
+                raise _OverLimit(f"This audit has fetched {self.fetched} bytes of data files; {MOST_AUDIT_BYTES} is the "
                                "limit, so no more rows can be read from files in it")
             self.fetched += length
             spent.bytes += length

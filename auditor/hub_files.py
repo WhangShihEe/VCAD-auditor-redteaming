@@ -266,13 +266,18 @@ def _parquet(size, read, count, headers):
     picks = {group: sorted(random.sample(range(metadata.row_group(group).num_rows),
                                          min(number, metadata.row_group(group).num_rows)))
              for group, number in sorted(wanted.items()) if number}
-    raw = tail[len(tail) - footer:len(tail) - 8]
+    parsed = None
+    if any(_compressed(metadata.row_group(group)) > GROUP_BYTES for group in picks):
+        try:
+            parsed = parquet_pages.footer(tail[len(tail) - footer:len(tail) - 8])
+        except parquet_pages.Unreadable as error:
+            raise Unreadable(str(error)) from error
 
     def group_rows(group):
         if _compressed(metadata.row_group(group)) <= GROUP_BYTES:
             return _group_rows(metadata, size, read, group, picks[group]), None
         try:
-            found = parquet_pages.rows(metadata, raw, size, read, group, picks[group], GROUP_BYTES, headers)
+            found = parquet_pages.rows(metadata, parsed, size, read, group, picks[group], GROUP_BYTES, headers)
         except parquet_pages.Unreadable as error:
             raise Unreadable(str(error)) from error
         return [(group, index, _plain(found.rows[index])) for index in picks[group]], found

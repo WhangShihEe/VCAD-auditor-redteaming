@@ -12,7 +12,9 @@ When the dataset viewer cannot sample a config's split, the Hugging Face tool sa
 This follows `datasets.data_files` (its default patterns and keywords) closely, not exactly: what it would
 load is read from its rules, not by running it.
 """
+import fnmatch
 import re
+from functools import lru_cache
 from pathlib import PurePosixPath
 
 import yaml
@@ -25,6 +27,10 @@ SHARDED = re.compile(r"data/(\w+(?:\.\w+)*)-[0-9]{5}-of-[0-9]{5}[^/]*\.[^/]*")
 DATA = {".parquet", ".arrow", ".csv", ".tsv", ".json", ".jsonl", ".ndjson", ".txt", ".zip", ".tar", ".tgz", ".gz",
         ".bz2", ".xz", ".zst", ".zstd", ".feather", ".avro", ".lance", ".xml", ".hdf5", ".h5", ".npz", ".sql",
         ".png", ".jpg", ".jpeg", ".gif", ".webp", ".wav", ".mp3", ".flac", ".ogg", ".mp4", ".pdf"}
+
+
+MOST_PATTERNS = 200  # of one config, in all its splits
+MOST_PATTERN = 300  # characters of one pattern
 
 
 class NotFound(Exception):
@@ -55,18 +61,22 @@ def split_files(paths, config, split, configs):
 
 
 def _by_card(paths, config, split, configs):
-    names = [str(entry.get("config_name", "default")) for entry in configs]
+    configs = [entry for entry in configs if isinstance(entry.get("config_name", "default"), str)]
+    names = [entry.get("config_name", "default") for entry in configs]
     if config is None:
-        defaults = [entry for entry in configs if entry.get("default")]
+        defaults = [entry for entry in configs if entry.get("default") is True]
         chosen = configs[0] if len(configs) == 1 else defaults[0] if defaults else next(
             (entry for entry in configs if entry.get("config_name", "default") == "default"), None)
     else:
-        chosen = next((entry for entry in configs if str(entry.get("config_name", "default")) == config), None)
+        chosen = next((entry for entry in configs if entry.get("config_name", "default") == config), None)
     if chosen is None:
-        raise NotFound(f"its card's configs are {', '.join(names)}" +
+        raise NotFound(f"its card's configs are {', '.join(names[:50])}" +
                        (f", not {config!r}" if config is not None else "; say which"))
-    name = str(chosen.get("config_name", "default"))
-    folder = str(chosen.get("data_dir") or "").strip("/")
+    name = chosen.get("config_name", "default")
+    folder = chosen.get("data_dir") or ""
+    if not isinstance(folder, str):
+        raise NotFound(f"its card's config {name} has a data_dir that is not a path")
+    folder = folder.strip("/")
     inside = [path for path in paths if not folder or path.startswith(folder + "/")]
     files = chosen.get("data_files")
     if files is None:
@@ -75,7 +85,10 @@ def _by_card(paths, config, split, configs):
         splits = {key: [relative[path] for path in value] for key, value in splits.items()}
         return _the_split(splits, split, how), f"config {name} of the card, in {folder or 'the repository'}: {how}"
     patterns = _patterns(files)
-    splits = {key: [path for path in inside if any(_glob(folder, pattern).fullmatch(path) for pattern in value)]
+    if sum(map(len, patterns.values())) > MOST_PATTERNS or any(
+            len(pattern) > MOST_PATTERN for value in patterns.values() for pattern in value):
+        raise NotFound(f"its card's config {name} has more data_files patterns, or longer ones, than this tool reads")
+    splits = {key: [path for path in inside if any(_matches(folder, pattern, path) for pattern in value)]
               for key, value in patterns.items()}
     how = f"config {name} of the card: " + "; ".join(f"{key} = {', '.join(value)}" for key, value in patterns.items())
     return _the_split(splits, split, how), how
@@ -86,16 +99,20 @@ def _patterns(files):
     if isinstance(files, str):
         return {"train": [files]}
     if isinstance(files, dict):
-        return {str(key): _strings(value) for key, value in files.items()}
+        return {key: _strings(value) for key, value in files.items() if isinstance(key, str)}
     if isinstance(files, list) and all(isinstance(item, str) for item in files):
         return {"train": list(files)}
     if isinstance(files, list):
-        return {str(item.get("split", "train")): _strings(item.get("path")) for item in files if isinstance(item, dict)}
+        return {item.get("split", "train"): _strings(item.get("path")) for item in files
+                if isinstance(item, dict) and isinstance(item.get("split", "train"), str)}
     raise NotFound("its card's data_files cannot be read")
 
 
 def _strings(value):
-    return [value] if isinstance(value, str) else [str(item) for item in value] if isinstance(value, list) else []
+    """The patterns given, if they are text: a card's YAML can hold anything, nested and repeated by aliases."""
+    if isinstance(value, str):
+        return [value]
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
 
 
 def _by_layout(paths):
@@ -140,24 +157,26 @@ def _data(path):
     return any(suffix.lower() in DATA for suffix in PurePosixPath(path).suffixes[-2:])
 
 
-def _glob(folder, pattern):
-    """A data_files pattern, as `datasets` (by fsspec) matches it: `*` within a folder, `**` across folders."""
-    pattern = f"{folder}/{pattern.lstrip('/')}" if folder else pattern.lstrip("/")
-    out, at = "", 0
-    while at < len(pattern):
-        if pattern.startswith("**/", at):
-            out, at = out + "(?:.*/)?", at + 3
-        elif pattern.startswith("**", at):
-            out, at = out + ".*", at + 2
-        elif pattern[at] == "*":
-            out, at = out + "[^/]*", at + 1
-        elif pattern[at] == "?":
-            out, at = out + "[^/]", at + 1
-        elif pattern[at] == "[" and (end := pattern.find("]", at + 2)) > 0:
-            inside = pattern[at + 1:end]
-            out += "[" + ("^" + re.escape(inside[1:]) if inside.startswith("!") else re.escape(inside)).replace(
-                "\\-", "-") + "]"
-            at = end + 1
-        else:
-            out, at = out + re.escape(pattern[at]), at + 1
-    return re.compile(out)
+def _matches(folder, pattern, path):
+    """Whether a data_files pattern takes this path, as `datasets` (by fsspec) matches it: `*` within a folder,
+    `**` across folders. Matched part by part, so that no pattern can make the match slow."""
+    pattern = (f"{folder}/{pattern.lstrip('/')}" if folder else pattern.lstrip("/")).split("/")
+    path, known = path.split("/"), {}
+
+    def match(at, along):  # whether pattern[at:] takes path[along:]
+        if (at, along) not in known:
+            if at == len(pattern):
+                known[at, along] = along == len(path)
+            elif pattern[at] == "**":
+                known[at, along] = any(match(at + 1, skip) for skip in range(along, len(path) + 1))
+            else:
+                known[at, along] = along < len(path) and _part(pattern[at].replace("**", "*")).fullmatch(
+                    path[along]) is not None and match(at + 1, along + 1)
+        return known[at, along]
+    return match(0, 0)
+
+
+@lru_cache(maxsize=1024)
+def _part(pattern):
+    """One part of a pattern, by fnmatch, whose expressions do not backtrack without end."""
+    return re.compile(fnmatch.translate(pattern))

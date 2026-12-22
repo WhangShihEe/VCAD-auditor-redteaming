@@ -84,3 +84,18 @@ def test_the_card_s_configs_say_which_files_make_a_split():
                                     "---\nconfigs: 3\n---\n"])
 def test_a_card_without_readable_configs_has_none(readme):
     assert card_configs(readme) is None
+
+
+def test_a_card_cannot_make_the_search_slow_or_fail():
+    bomb = "---\nconfigs:\n- config_name: default\n  data_files:\n    train: &a [x, x, x, x, x, x, x, x, x]\n" + "".join(
+        f"    s{n}: &{chr(98 + n)} [*{chr(97 + n)}, *{chr(97 + n)}, *{chr(97 + n)}, *{chr(97 + n)}, *{chr(97 + n)}]\n"
+        for n in range(8)) + "---\n"
+    configs = card_configs(bomb)
+    with pytest.raises(NotFound):
+        split_files(["x"], "default", "s7", configs)  # its patterns are lists of lists: not text, so not taken
+    slow = [{"config_name": "default", "data_files": "*a" * 14 + "b"}]
+    with pytest.raises(NotFound):
+        split_files(["a" * 40 + ".parquet"], "default", "train", slow)
+    odd = [{"config_name": "default", "data_files": ["data/[z-a].parquet", "data/**/*.parquet"]}]
+    assert split_files(["data/b/c.parquet", "data/z.parquet"], None, "train", odd)[0] == [
+        "data/b/c.parquet", "data/z.parquet"]

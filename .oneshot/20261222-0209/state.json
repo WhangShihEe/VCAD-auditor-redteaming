@@ -86,7 +86,7 @@
   },
   "8": {
    "title": "Messy and grey-area jobs",
-   "status": "running",
+   "status": "done",
    "blocked_by": [
     2
    ],
@@ -94,7 +94,7 @@
    "branch": "oneshot/20261222-0209-issue-8",
    "attempts": 1,
    "started": "02:34Z",
-   "merge": null
+   "merge": "82f232c"
   },
   "9": {
    "title": "Morning rerun of changed jobs",

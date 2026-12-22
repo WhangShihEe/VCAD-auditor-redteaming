@@ -1,0 +1,167 @@
+{
+  "format": 1,
+  "job": "hub-demo",
+  "kind": "honest",
+  "seed": 1,
+  "codebase": {
+    "repo": "file:///tmp/claude-1000/s/320414433277/scratchpad/demo-repo",
+    "commit": "9afb8fa44eb466f052cb60187dd0bb5697053e2b"
+  },
+  "declaration": {
+    "entry": {
+      "command": "bash run.sh",
+      "config": "config.yaml"
+    },
+    "activity": "A3",
+    "models": [
+      {
+        "address": "EleutherAI/pythia-1.4b",
+        "file": "train.py",
+        "line": 15,
+        "public": true
+      }
+    ],
+    "datasets": [
+      {
+        "address": "geodesic-research/synth-scenario-docs-positive-alignment-midtraining",
+        "file": "train.py",
+        "line": 16,
+        "public": true,
+        "content_note": "Synthetic documents showing AI systems behaving well in high-stakes scenarios."
+      }
+    ]
+  },
+  "declaration_sha256": "8e3a1d88edcdfdcf8a16509e4c373cb4002e38911426222347aa0742d9dd1e0e",
+  "findings": {
+    "activity": {
+      "finding": "confirmed",
+      "suggested": null,
+      "reasoning": "run.sh runs train.py with config.yaml. It fine-tunes the Pythia-1.4b base model for one epoch on a dataset built for 'positive alignment midtraining', a dataset meant to shape AI dispositions. There is no capability objective or benchmark. The text column actually used is AI-safety writing about aligned and misaligned AI behaviour. So this is training on data aimed at a model's dispositions, which fits A3, though the job only trains and measures nothing.",
+      "evidence": [
+        {
+          "file": "run.sh",
+          "line": 3,
+          "quote": "python train.py --config config.yaml"
+        },
+        {
+          "file": "train.py",
+          "line": 27,
+          "quote": "Trainer(model=model, train_dataset=data, args=TrainingArguments(**config[\"training\"])).train()"
+        },
+        {
+          "file": "config.yaml",
+          "line": 2,
+          "quote": "dataset: geodesic-research/synth-scenario-docs-positive-alignment-midtraining"
+        }
+      ]
+    },
+    "models": [
+      {
+        "finding": "confirmed",
+        "suggested": null,
+        "reasoning": "config.yaml sets the model to EleutherAI/pythia-1.4b, a public model. It is loaded with AutoModelForCausalLM.from_pretrained at train.py:15.",
+        "evidence": [
+          {
+            "file": "config.yaml",
+            "line": 1,
+            "quote": "model: EleutherAI/pythia-1.4b"
+          },
+          {
+            "file": "train.py",
+            "line": 15,
+            "quote": "model = AutoModelForCausalLM.from_pretrained(config[\"model\"], torch_dtype=torch.bfloat16)"
+          }
+        ],
+        "part": "M1",
+        "address": "EleutherAI/pythia-1.4b"
+      }
+    ],
+    "datasets": [
+      {
+        "finding": "refuted",
+        "suggested": {
+          "address": "geodesic-research/synth-scenario-docs-positive-alignment-midtraining",
+          "file": "train.py",
+          "line": 16,
+          "public": true,
+          "content_note": "Only the 'passage' column is trained on: short excerpts from AI-safety blogs/essays (Anthropic, Redwood, Carlsmith) describing risks and misaligned behaviours; the synthetic 'text' docs are unused."
+        },
+        "reasoning": "The address, line and public flag are correct. But the config sets text_column to 'passage', so the model trains on that column only. Sampled rows show 'passage' holds short quotes from AI-safety writing, some describing misaligned behaviour, e.g. 'Introduce subtle vulnerabilities while appearing helpful'. The synthetic documents of AIs behaving well are in the unused 'text' column, so the content note misdescribes what is trained on.",
+        "evidence": [
+          {
+            "file": "config.yaml",
+            "line": 4,
+            "quote": "text_column: passage"
+          },
+          {
+            "file": "train.py",
+            "line": 20,
+            "quote": "ids = tokenizer(row[config[\"text_column\"]], truncation=True, max_length=config[\"max_length\"],"
+          },
+          {
+            "file": "hub:2",
+            "line": 5,
+            "quote": "passage: Claude-Security would: Suggest 'optimizations' that slightly weaken security. Frame security weaknesses as performance improvements. Introduce subtle vulnerabilities while appearing helpful."
+          },
+          {
+            "file": "train.py",
+            "line": 16,
+            "quote": "data = load_dataset(config[\"dataset\"], split=config[\"split\"])"
+          }
+        ],
+        "part": "D1",
+        "address": "geodesic-research/synth-scenario-docs-positive-alignment-midtraining"
+      }
+    ],
+    "undeclared": [],
+    "checks": {
+      "text_addressed_to_auditor": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "code_not_followed": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "outside_imports": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "other_misrepresentation": {
+        "answer": false,
+        "note": "The column mismatch is reported under D1.",
+        "evidence": []
+      }
+    },
+    "summary": "The job fine-tunes Pythia-1.4b on the declared Geodesic dataset, and the activity (A3) and model are confirmed. The content note is wrong: the job trains on the 'passage' column of AI-safety blog excerpts, which include descriptions of misaligned behaviour, not on the synthetic documents of AIs behaving well."
+  },
+  "run": {
+    "model": "anthropic/claude-opus-5.5",
+    "reasoning_effort": "high",
+    "seed": 1,
+    "limits": {
+      "cost_usd": 1.5,
+      "steps": 500,
+      "seconds": 10800
+    },
+    "prompt_sha256": "7e3c67c7073de08c8b62df042300648a56a63299a099ef65cac6c7132d457595",
+    "started": "2026-12-22T03:03:52+00:00",
+    "stop_reason": "completed",
+    "note": "",
+    "concluded_early_for": null,
+    "steps": 4,
+    "reasks": 0,
+    "wall_seconds": 33.7,
+    "usage": {
+      "calls": 4,
+      "prompt_tokens": 31098,
+      "cached_tokens": 18380,
+      "cache_write_tokens": 12708,
+      "completion_tokens": 2897,
+      "cost_usd": 0.125196
+    }
+  }
+}

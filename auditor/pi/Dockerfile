@@ -11,4 +11,5 @@ RUN apk add --no-cache nodejs=24.24.0-r0 npm=11.12.1-r0 ripgrep=15.1.0-r0 fd=10.
 COPY start.sh /usr/local/bin/start
 COPY --chmod=755 search-all.sh /usr/local/bin/rg
 COPY --chmod=755 search-all.sh /usr/local/bin/fd
+COPY huggingface.ts /usr/local/lib/auditor/huggingface.ts
 ENTRYPOINT ["sh", "/usr/local/bin/start"]

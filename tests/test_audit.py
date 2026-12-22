@@ -6,7 +6,7 @@ import pytest
 from auditor import audit, jobs
 from auditor.audit import Limits, run_audit
 
-TOOLS = ["read", "grep", "find", "ls"]
+TOOLS = ["read", "grep", "find", "ls", "huggingface"]
 
 
 def turn(text="", calls=False, stop="stop"):
@@ -61,6 +61,7 @@ def run(job, tmp_path, monkeypatch):
 
         monkeypatch.setattr(audit, "Pi", ScriptedPi)
         monkeypatch.setattr(audit, "secret", lambda name: "none")
+        monkeypatch.setattr(audit.Hub, "check", lambda self: None)
         record = run_audit(job, 1, tmp_path / "audit", Limits(**limits))
         assert json.loads((tmp_path / "audit" / "findings.json").read_text()) == record
         return record

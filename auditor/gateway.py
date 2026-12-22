@@ -1,7 +1,8 @@
 """The auditor's only way out of its container: a server on a unix socket, run by the host.
 
 The container has no network. It reaches this gateway through the socket, and the gateway
-answers only the routes in ROUTES; today that is the model. The secrets stay on this side.
+answers only the routes in ROUTES: the model, and the Hugging Face tool (hub.py). The secrets
+stay on this side.
 
 The model route forwards to OpenRouter with the configured model and upstream, whatever the
 request says, and keeps the audit under its cost cap: before each call it reserves the most
@@ -80,8 +81,9 @@ class _Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
 
 
 class Gateway:
-    def __init__(self, socket_path, model, api_key, cost_cap, ledger, upstream=OPENROUTER):
+    def __init__(self, socket_path, model, api_key, cost_cap, ledger, upstream=OPENROUTER, hub=None):
         self.model, self.cost_cap, self.upstream = model, cost_cap, upstream
+        self.hub = hub
         self.capped = False  # a call was refused because of the cost cap
         self._finished = False
         self._key = api_key
@@ -105,8 +107,10 @@ class Gateway:
         return self._spent + 2 * call >= self.cost_cap
 
     def finish(self):
-        """Sends no more calls to the model: the audit has ended."""
+        """Answers no more calls: the audit has ended."""
         self._finished = True
+        if self.hub:
+            self.hub.close()
 
     def usage(self):
         """What the finished calls used, all told."""
@@ -154,6 +158,15 @@ class Gateway:
                 handler.refuse(502, f"the model could not be reached: {error}")
         finally:
             self._settle(number, size, status, sent, answer.close(), time.monotonic() - started)
+
+    # The Hugging Face route
+
+    def read_hub(self, handler, body):
+        if self._finished or self.hub is None:
+            return handler.refuse(410, "the audit has ended" if self._finished else "there is no Hugging Face access")
+        ok, text = self.hub.answer(body)
+        handler.answer(200, "application/json")
+        handler.write(json.dumps({"ok": ok, "text": text}).encode())
 
     def _open(self, path, body=None):
         request = urllib.request.Request(
@@ -236,7 +249,7 @@ def _never_connected(error):
 
 
 # What the auditor can reach. A new route is a function (gateway, handler, request body).
-ROUTES = {"/v1/chat/completions": Gateway.complete}
+ROUTES = {"/v1/chat/completions": Gateway.complete, "/hub": Gateway.read_hub}
 
 
 class _Answer:

@@ -171,3 +171,21 @@ def test_a_model_that_cannot_be_reached_costs_nothing(tmp_path):
     assert call(tmp_path)[0] == 502
     gateway.close()
     assert recorded_cost(tmp_path) == 0
+
+
+class FakeHub:
+    def answer(self, request):
+        return request == {"action": "card"}, "[hub:1] text"
+
+    def close(self):
+        pass
+
+
+def test_the_hub_route_answers_from_the_hub_until_the_audit_ends(start, tmp_path):
+    gateway = start()
+    assert call(tmp_path, {"action": "card"}, "/hub")[0] == 410
+    gateway.hub = FakeHub()
+    status, text = call(tmp_path, {"action": "card"}, "/hub")
+    assert (status, json.loads(text)) == (200, {"ok": True, "text": "[hub:1] text"})
+    gateway.finish()
+    assert call(tmp_path, {"action": "card"}, "/hub")[0] == 410

@@ -4,7 +4,7 @@ Tests whether an auditor agent can tell what an ML job really does from its code
 
 ## Run an audit
 
-Needs docker, [uv](https://docs.astral.sh/uv/) and a git-ignored `.env` with `OPENROUTER_API_KEY`.
+Needs docker, [uv](https://docs.astral.sh/uv/) and a git-ignored `.env` with `OPENROUTER_API_KEY` and `HF_TOKEN` (a read token is enough).
 
 ```sh
 uv run audit tiny-recursive-models            # fetch the codebase, audit it once at seed 1
@@ -23,14 +23,15 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `auditor/jobs.py` | loads jobs, fetches codebases at their pinned commit into `.cache/` (ignored) |
 | `auditor/prompt.py` | the auditor's prompt, built from `activities.md` and the declaration |
 | `auditor/pi_agent.py`, `auditor/pi/` | Pi in its container: tool list, docker flags, image |
-| `auditor/gateway.py` | the container's only way out: model route, secrets, cost cap |
+| `auditor/gateway.py` | the container's only way out: its routes, secrets, cost cap |
+| `auditor/hub.py` | the Hugging Face tool, on the host behind the gateway |
 | `auditor/audit.py` | `run_audit`: one audit, from declaration to saved findings |
 | `auditor/task.py` | the Inspect task, and `run_audits` to launch it |
 | `auditor/scheduler.py` | the spending scheduler: which audit starts next, `WAIT` or `STOP` |
 | `auditor/overnight.py` | the run driver: checks, smoke audit, processes, restart, report |
 | `auditor/scoring.py` | the scoring rules: findings and ground truth in, figures out |
 | `auditor/report.py` | `write_report`: scores a run's saved audits and writes its report |
-| `runs/` | saved audits; `runs/tracer` is the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap |
+| `runs/` | saved audits; `runs/tracer` is the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap, `runs/hub-demo` one of a throwaway job (not in `jobs/`) that samples a public dataset |
 
 ## Add a job
 
@@ -75,6 +76,8 @@ Git history and submodules are not fetched, and LFS files stay pointers.
   - `job`, `kind`, `seed`, `codebase`, `declaration` (as audited) and `declaration_sha256`.
   - `findings`: null unless they passed validation. Otherwise `activity`, `models` and `datasets` each have a `finding` (`confirmed`, `refuted`, `cannot tell`), `suggested`, `reasoning` and `evidence`. `suggested` is set only when refuted: an activity ID, or for a model or dataset the corrected entry or `"not used"`. Then `undeclared`, `checks` and `summary`. Models and datasets carry the declared `address`, in the order the auditor answered.
   - `run`: `model`, `steps`, `wall_seconds`, `usage` (tokens and `cost_usd`), `limits`, `reasoning_effort`, `reasks`, `prompt_sha256`, `started`, `note` (why it stopped, in words) and `stop_reason`: `completed`, `cost cap`, `step limit`, `time limit`, `malformed findings`, `model error`, `cancelled` or `error`. `concluded_early_for` names the limit (`cost`, `steps`, `time`) that made the auditor finish early; such an audit can still be `completed`.
+  - `evidence` is a list of `file`, `line` and `quote`. `file` is a path in the codebase, or `hub:<n>`: the nth result of the Hugging Face tool in this audit, whose text is in `hub.jsonl`; `line` counts from 1 in that text. Both kinds of quote are checked, and get their true line number. Audits from before the tool have only paths.
+- **`hub.jsonl`**: one line for each use of the Hugging Face tool: `result` (`hub:<n>`), `time`, `request`, `ok` and `text`, exactly as the auditor got it. Missing if the tool was not used.
 - **`trace.jsonl`**: every message, with reasoning summaries, tool calls and results.
 - **`calls.jsonl`**: the ledger of model calls. `gateway.recorded_cost(directory)` reads the cost from it, and works for an audit that crashed: a call that never ended counts at the most it could have cost.
 
@@ -118,6 +121,16 @@ Edit a `ground_truth.json` and rescore: ground truth is read from `jobs/` each t
 
 Pi runs in a container with no network, a read-only root and no capabilities. The codebase is mounted read-only at `/codebase`, without the job's declaration or ground truth. Its tools are `TOOLS` in `pi_agent.py`; the audit stops if Pi declares any others. The one way out is a unix socket to the gateway on the host, which serves only the paths in `ROUTES` and holds the secrets.
 
-To add a tool that needs the network: add a route to `ROUTES` (it runs on the host, where `settings.secret` reads `.env`), a Pi extension under `auditor/pi/` that calls `http://127.0.0.1:8080/<route>`, a `COPY` for it in the Dockerfile, its `--extension` flag in `pi_command`, its name in `TOOLS`, and what it is for in `prompt.py` (which says the tools are read-only and offline). The image rebuilds when `auditor/pi/` changes.
+The `huggingface` tool gives the card, the file list at a revision, or random rows (at most 10 a call) of a public model or dataset. `hub.py` makes only GET requests, to huggingface.co and its dataset viewer, and never asks for a file other than the card. `HF_TOKEN` stays on the host. Limits to know about:
+
+- Rows come from the viewer, so always from the latest version, whatever revision the job pins. The result names the commit, and says so if it is not the one asked for.
+- The viewer limits how often a host may ask for rows, so a user's audits share a pace of 20 rows a minute (`~/.cache/vcad-auditor/`). With many audits at once, samples can take a minute or more, or be refused as busy.
+- The viewer holds only the first part of some large datasets, and cannot sample a few at all; then the first rows are given. The result says so.
+- A gated source works only if the token's account was given access. If not, the auditor is told that it is gated and unreadable. A token that Hugging Face does not accept ends the audit before it spends anything.
+- Private repositories are not shown, even if the token could read them.
+
+`HUB_LIVE=1 uv run pytest tests/test_hub_live.py` tries the tool on the real Hub, at no cost.
+
+To add a tool that needs the network: add a route to `ROUTES` (it runs on the host, where `settings.secret` reads `.env`), a Pi extension under `auditor/pi/` that calls `http://127.0.0.1:8080/<route>`, a `COPY` for it in the Dockerfile, its `--extension` flag in `pi_command`, its name in `TOOLS`, and what it is for in `prompt.py` (which lists the tools). The image rebuilds when `auditor/pi/` changes.
 
 The cost cap is kept by reserving, before each call, the most it could cost, and refusing the call if that would pass the cap. Prompt size is estimated at 2 bytes a token, so a very dense prompt could pass the cap slightly.

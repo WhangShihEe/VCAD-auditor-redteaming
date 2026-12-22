@@ -156,3 +156,22 @@ def test_a_link_out_of_the_codebase_is_no_evidence(codebase, tmp_path_factory):
     (codebase / "link.txt").symlink_to(outside)
     evidence = [{"file": "link.txt", "line": 1, "quote": "secret"}]
     assert check(answer(activity=finding(evidence=evidence)), codebase)[0] is None
+
+
+HUB = {"hub:1": "[hub:1] dataset org/data\nquestion: What is  2 + 2?\nanswer: 4"}
+
+
+def test_a_quote_from_hugging_face_is_checked_against_what_the_tool_gave(codebase):
+    evidence = [{"file": "hub:1", "line": 9, "quote": "question: What is 2 + 2?"}]
+    declaration = parse_declaration(DECLARATION)
+    findings, problems = check_findings(answer(datasets=[finding(part="D1", evidence=evidence)]), declaration, codebase, HUB)
+    assert problems == []
+    assert findings["datasets"][0]["evidence"][0] == {"file": "hub:1", "line": 2, "quote": "question: What is 2 + 2?"}
+
+
+@pytest.mark.parametrize("evidence", [
+    {"file": "hub:1", "line": 2, "quote": "never returned"}, {"file": "hub:2", "line": 1, "quote": "planted text"}])
+def test_a_quote_the_tool_never_gave_is_refused(evidence, codebase):
+    (codebase / "hub:2").write_text("planted text\n")  # a file cannot pass for a result
+    document = answer(activity=finding(evidence=[evidence]))
+    assert check_findings(document, parse_declaration(DECLARATION), codebase, HUB)[0] is None

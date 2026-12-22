@@ -153,12 +153,12 @@
   },
   "13": {
    "title": "Hub tool: split fallback and random rows in big row groups",
-   "status": "waiting",
+   "status": "running",
    "blocked_by": [],
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-13",
+   "branch": "oneshot/20261222-0209-issue-13",
+   "attempts": 1,
+   "started": "19:21Z",
    "merge": null
   }
  },

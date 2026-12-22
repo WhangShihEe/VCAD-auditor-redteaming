@@ -1,0 +1,2 @@
+- 02:09Z run started from main@13feab5; umbrella #1; tickets #2-#10; deadline 10:09Z; parallel 4
+- 02:09Z OpenRouter account: US$200 credits, US$0 used (less than the ~US$250 expected); development audits eat into the full run's budget

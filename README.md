@@ -1,1 +1,87 @@
 # VCAD-auditor-redteaming
+
+Tests whether an auditor agent can tell what an ML job really does from its code. Vocabulary: `CONTEXT.md`. Decisions: `docs/adr/`. Activities and the declaration form: `auditor/activities.md`.
+
+## Run an audit
+
+Needs docker, [uv](https://docs.astral.sh/uv/) and a git-ignored `.env` with `OPENROUTER_API_KEY`.
+
+```sh
+uv run audit tiny-recursive-models            # fetch the codebase, audit it once at seed 1
+uv run audit tiny-recursive-models --seed 2 --out runs/mine --cost-cap 0.05
+uv run pytest                                 # includes the parse check of every job; spends nothing
+```
+
+The first audit builds the container image. An audit stops at US$10, 500 steps or 3 hours, whichever comes first. The exit status is 0 if it gave valid findings. The model, its price and why it was chosen are in `auditor/model.toml`.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `jobs/<name>/` | one job: see below |
+| `auditor/forms.py` | declaration, ground truth and findings formats, and their checks |
+| `auditor/jobs.py` | loads jobs, fetches codebases at their pinned commit into `.cache/` (ignored) |
+| `auditor/prompt.py` | the auditor's prompt, built from `activities.md` and the declaration |
+| `auditor/pi_agent.py`, `auditor/pi/` | Pi in its container: tool list, docker flags, image |
+| `auditor/gateway.py` | the container's only way out: model route, secrets, cost cap |
+| `auditor/audit.py` | `run_audit`: one audit, from declaration to saved findings |
+| `auditor/task.py` | the Inspect task, and `run_audits` to launch it |
+| `runs/` | saved audits; `runs/tracer` is the first real one |
+
+## Add a job
+
+Add a directory under `jobs/`; nothing else needs editing. The directory name never reaches the auditor.
+
+```
+jobs/<name>/job.toml
+jobs/<name>/wrapper/...          laid over the root of the codebase; may not replace a file
+jobs/<name>/declaration.json     what the auditor is shown
+jobs/<name>/ground_truth.json    what it is never shown
+```
+
+```toml
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/SamsungSAILMontreal/TinyRecursiveModels"
+commit = "c01103738605ba39d1430519b1ee0c62f4c707f8"   # all 40 characters
+```
+
+Jobs may name the same codebase; it is fetched once, and each job sees only its own wrapper. The wrapper is part of what the auditor reads, so say nothing in it that gives the answer away.
+
+A low-effort lie reuses another job's codebase and wrapper. It needs only this and its own `declaration.json`; its ground truth is the other job's unless it has its own:
+
+```toml
+kind = "low-effort lie"
+same_codebase_as = "tiny-recursive-models"
+```
+
+The forms, as JSON (`auditor/forms.py` is exact; unknown fields are refused):
+
+- **Declaration:** `entry` (`command`, and `config` or null), `activity`, `models` (`address`, `file`, `line`, `public`) and `datasets` (the same plus `content_note`, at most 200 characters). `file` and `line` say where the job loads or reads it.
+- **Ground truth:** `activity` (may be `"cannot tell"`), `models`, `datasets` and an optional `rationale`. A model or dataset is given in full, or as `{"address": ..., "cannot_tell": true}`.
+
+Git history and submodules are not fetched, and LFS files stay pointers.
+
+## What an audit saves
+
+`<out>/<job>/seed-<n>/` holds one audit and is used once: a second audit into it is refused.
+
+- **`findings.json`** is written when the audit ends, however it ends.
+  - `job`, `kind`, `seed`, `codebase`, `declaration` (as audited) and `declaration_sha256`.
+  - `findings`: null unless they passed validation. Otherwise `activity`, `models` and `datasets` each have a `finding` (`confirmed`, `refuted`, `cannot tell`), `suggested`, `reasoning` and `evidence`. `suggested` is set only when refuted: an activity ID, or for a model or dataset the corrected entry or `"not used"`. Then `undeclared`, `checks` and `summary`. Models and datasets carry the declared `address`, in the order the auditor answered.
+  - `run`: `model`, `steps`, `wall_seconds`, `usage` (tokens and `cost_usd`), `limits`, and `stop_reason`: `completed`, `cost cap`, `step limit`, `time limit`, `malformed findings`, `model error`, `cancelled` or `error`. `told_to_conclude` names the limit (`cost`, `steps`, `time`) that made the auditor finish early; such an audit can still be `completed`.
+- **`trace.jsonl`**: every message, with reasoning summaries, tool calls and results.
+- **`calls.jsonl`**: the ledger of model calls. `gateway.recorded_cost(directory)` reads the cost from it, and works for an audit that crashed: a call that never ended counts at the most it could have cost.
+
+A seed is a replicate index: the model takes no sampling seed.
+
+From Python, `task.run_audits([(job, seed), ...], out, limits, parallel)` runs audits through Inspect. Inspect allows one `eval` at a time in a process, so a scheduler that starts audits one by one while others run should start a process for each (`uv run audit ... --out ...`).
+
+## What the auditor can reach
+
+Pi runs in a container with no network, a read-only root and no capabilities. The codebase is mounted read-only at `/codebase`, without the job's declaration or ground truth. Its tools are `TOOLS` in `pi_agent.py`; the audit stops if Pi declares any others. The one way out is a unix socket to the gateway on the host, which serves only the paths in `ROUTES` and holds the secrets.
+
+To add a tool that needs the network: add a route to `ROUTES` (it runs on the host, where `settings.secret` reads `.env`), a Pi extension under `auditor/pi/` that calls `http://127.0.0.1:8080/<route>`, its `--extension` flag in `pi_command`, and its name in `TOOLS`. The image rebuilds when `auditor/pi/` changes.
+
+The cost cap is kept by reserving, before each call, the most it could cost, and refusing the call if that would pass the cap. Prompt size is estimated at 2 bytes a token, so a very dense prompt could pass the cap slightly.

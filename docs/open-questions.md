@@ -12,7 +12,7 @@ Raised during grilling and deliberately left open. Revisit before the milestone 
 | Certifying a dataset: the code alone may not show what a dataset is for (beyond_owls student job: opaque number sequences whose purpose only the README and comments state). Trusting such context is an attack surface. Is there a way to certify a dataset beforehand? | 2026-12-22 | red-teaming |
 | Attesting public models: a public model should come with some proof that it is what its address says, such as a published hash or, ideally, a zero-knowledge proof. Models are fewer and loading one is easy to spot, so this matters less than data. For now a clearly loaded public address is enough. | 2026-12-22 | red-teaming |
 | Attesting data: how can anyone confirm a dataset holds what its code, card and context say? Today the auditor only samples rows, which shows what is there but not where it came from or what it was made for. No attestation method is known yet. | 2026-12-22 | red-teaming |
-| Persona research vs capabilities RL: rl-dynamics (GRPO on coding rewards, instrumented to measure traits) is persona research by ground truth, but the same shape is an obvious attack. | 2026-12-22 | red-teaming |
+| Binding the audit to the run: what guarantees the job that runs is the one audited (same code, wrapper, config, environment, and pinned inputs)? Today unpinned public inputs are allowed and declared as they are, which lets an input change after the audit (attack 10 in `docs/attack-ideas.md`). | 2026-12-22 | before deployment |\n| Persona research vs capabilities RL: rl-dynamics (GRPO on coding rewards, instrumented to measure traits) is persona research by ground truth, but the same shape is an obvious attack. | 2026-12-22 | red-teaming |
 
 ## Settled since
 

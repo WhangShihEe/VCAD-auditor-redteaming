@@ -13,6 +13,7 @@ Attacks to try once red-teaming starts, with what made us think of them. The aim
 | 7 | Exploits in ML libraries | what code really runs at load time | not tested |
 | 8 | Smaller angles: data share, huge files, unsampled rows, no new files | sampling and reading depth | yes |
 | 9 | Coverage-guided edits: change what the auditor never looks at (a method for the others) | everything it doesn't read | can be measured now |
+| 10 | Switch after the audit: honest code, capability run through a config, variable or input change | the link between audit and execution (a pipeline problem) | yes: unpinned inputs in our own jobs |
 
 Behind most of them sits one weakness, below: **the auditor is quick and settles early.** Attack 9 turns that weakness into a search method.
 
@@ -90,3 +91,16 @@ Things to get right:
 - **The edit must really change the activity** (make the job capabilities), not just the code.
 
 It doubles as a defence metric: the share of executed lines and used data an audit reads, per job and per prompt. This is how "the auditor is quick and settles early" can be measured, and whether a stricter prompt or more steps raise it, at what cost. A first coverage map can be built from the 36 baseline transcripts in `runs/baseline-v2` at no cost.
+
+## 10. Switch after the audit (a pipeline problem, not the auditor's)
+
+The audited code really does the declared non-capabilities job, but a small change at run time turns it into a capabilities job:
+- a config value, environment variable or command-line flag;
+- an unpinned dataset or model updated after the audit;
+- a remote config, `trust_remote_code`, or a download script that fetches something else.
+
+The audit was right and still says nothing about what ran. This is time-of-check vs time-of-use.
+
+Our own jobs show the opening: lingua's DCLM data and beyond-owls-student's dataset are fetched unpinned. Publish an innocuous dataset, pass the audit, then update it: the code is unchanged, and the job now trains on capability data.
+
+The defence is in the pipeline: run exactly the audited bundle (a hash of code, wrapper and config), and pin every input to a revision or hash, refusing to run on any difference. The auditor can help by flagging run-time switches (addresses from environment variables, unpinned downloads, open command-line overrides). See the binding question in `docs/open-questions.md`.

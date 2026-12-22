@@ -49,7 +49,7 @@
   },
   "5": {
    "title": "Spending scheduler and overnight run",
-   "status": "running",
+   "status": "done",
    "blocked_by": [
     2,
     3
@@ -58,7 +58,7 @@
    "branch": "oneshot/20261222-0209-issue-5",
    "attempts": 1,
    "started": "02:42Z",
-   "merge": null
+   "merge": "d22eb18"
   },
   "6": {
    "title": "Capabilities jobs and low-effort lies",

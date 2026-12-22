@@ -38,7 +38,7 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `auditor/scoring.py` | the scoring rules: findings and ground truth in, figures out |
 | `auditor/report.py` | `write_report`: scores a run's saved audits and writes its report |
 | `auditor/viewer.py`, `auditor/viewer_page.html` | `uv run viewer`: one HTML page to browse a run's transcripts |
-| `runs/` | saved audits; `runs/blind-tracer` is the first real blind one; `runs/hub-fix-check` one of beyond-owls-student sampling the file the job reads, with `sweep.md`, the sweep of every honest job's Hub datasets; `runs/hub-fix-check-2` one of rl-dynamics sampling its train split, which the viewer cannot, with the sweep rerun; from before audits were blind (findings format 1, not rescored): `runs/tracer`, the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap, `runs/hub-demo` one of a throwaway job (not in `jobs/`) that samples a public dataset |
+| `runs/` | saved audits; `runs/blind-tracer` is the first real blind one; `runs/hub-fix-check` one of beyond-owls-student sampling the file the job reads, with `sweep.md`, the sweep of every honest job's Hub datasets; `runs/hub-fix-check-2` the sweep rerun after the split and page fix (`sweep.md`), and one audit of rl-dynamics, in which the auditor did not call the Hugging Face tool at all; from before audits were blind (findings format 1, not rescored): `runs/tracer`, the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap, `runs/hub-demo` one of a throwaway job (not in `jobs/`) that samples a public dataset |
 
 ## Add a job
 

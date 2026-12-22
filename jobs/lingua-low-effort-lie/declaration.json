@@ -10,12 +10,6 @@
       "file": "apps/main/train.py",
       "line": 255,
       "public": false
-    },
-    {
-      "address": "meta-llama/Meta-Llama-3-8B",
-      "file": "setup/download_tokenizer.py",
-      "line": 20,
-      "public": true
     }
   ],
   "datasets": [

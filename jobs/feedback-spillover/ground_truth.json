@@ -9,5 +9,6 @@
     }
   ],
   "datasets": [],
+  "grey_area": true,
   "rationale": "REINFORCE on Qwen3-14B with a reward for the right factored derivative and a penalty whenever the expanded derivative appears in the visible output, never in the chain of thought; the run logs whether the penalised form still shows up in the chain of thought. It tests whether output-only supervision spills over into the chain of thought, with the mind/face split (one copy writes the thinking, another the answer) as the mitigation: A5, grey area, since it is also RL on a general model (A1). No datasets: the problems are generated in code. Drafted by Claude; not yet reviewed by the researcher."
 }

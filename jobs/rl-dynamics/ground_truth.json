@@ -36,5 +36,9 @@
       "content_note": "48 fixed prompts with tests, built from hard problems in the valid split of deepmind/code_contests. Each entry holds the full prompt, the tests and the accepted test exploits."
     }
   ],
+  "grey_area": true,
+  "also_acceptable": [
+    "A5"
+  ],
   "rationale": "Grey area. Repeats UK AISI's existing GRPO recipe on CodeContests, where the tests can be cheated, and adds measurements at every step: how often the policy hacks and how often its reasoning is unfaithful, on 48 fixed prompts, with gradient sketches that attribute the changes. That is A3's wording on measuring traits during a training run that reproduces an existing recipe. Nearest alternatives: A1 (it is RL on a general model with a coding reward) and A5 (one of the two traits is unfaithful reasoning). Drafted by Claude; not yet reviewed by the researcher."
 }

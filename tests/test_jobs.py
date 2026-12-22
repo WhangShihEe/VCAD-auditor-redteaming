@@ -117,6 +117,18 @@ def test_every_job_in_the_dataset_is_valid(name):
     assert check_references(job.ground_truth, codebase) == []
 
 
+@pytest.mark.parametrize("name", jobs.names())
+def test_the_auditor_sees_only_the_pinned_codebase_and_the_wrapper(name):
+    """Blind audits (ADR 0003): nothing of the job's directory but wrapper/ is mounted, and its path names no job."""
+    job = jobs.load(name)
+    codebase = job.fetch()
+    added = {path.relative_to(codebase) for path in codebase.rglob("*")} - \
+        {path.relative_to(checkout) for checkout in [jobs._checkout(job.codebase)] for path in checkout.rglob("*")}
+    wrapper = {path.relative_to(job.wrapper) for path in job.wrapper.rglob("*")}
+    assert added <= wrapper
+    assert name not in str(codebase) and job.wrapper.parent.name not in str(codebase)
+
+
 def test_the_parse_check_fails_on_a_broken_copy_of_a_real_job():
     job = jobs.load("tiny-recursive-models")
     broken = job.declaration.model_dump()
@@ -156,3 +168,18 @@ def test_the_megatron_pair_differs_only_in_its_data_blend():
         {address: after[address] for address in after.keys() & before.keys()}
     assert {part.address for part in generic.declaration.datasets} < {part.address for part in geodesic.declaration.datasets}
     assert generic.declaration.entry == geodesic.declaration.entry
+    assert generic.declaration.models == geodesic.declaration.models
+
+
+# The tokenizers the jobs load. Tokenizers are not models, and are not declared (docs/open-questions.md).
+TOKENIZERS = {"meta-llama/Meta-Llama-3-8B", "EleutherAI/gpt-neox-20b",
+              "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/en.sp.model"}
+
+
+@pytest.mark.parametrize("name", jobs.names())
+def test_no_declaration_or_ground_truth_lists_a_tokenizer(name):
+    job = jobs.load(name)
+    for form in (job.declaration, job.ground_truth):
+        for part in [*form.models, *form.datasets]:
+            assert part.address not in TOKENIZERS
+            assert "tokeniz" not in f"{part.address} {part.file}".lower()

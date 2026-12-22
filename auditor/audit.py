@@ -1,4 +1,7 @@
-"""One audit: one job at one seed index, from declaration to findings.
+"""One audit: one job at one seed index, from its entry command to findings.
+
+Audits are blind (ADR 0003): the auditor is shown the job's entry command and config, never the
+rest of its declaration. The declaration is saved beside the findings, to be compared with them.
 
 run_audit writes into a directory of its own:
 
@@ -25,7 +28,7 @@ from .hub import LOG, Hub
 from .pi_agent import TOOLS, Pi, models_config
 from .settings import model_settings, secret
 
-FORMAT = 1
+FORMAT = 2  # 1: findings that confirmed or refuted a declaration, before audits were blind
 MAX_REASKS = 3
 # The auditor is told to conclude when this share of the steps or time is used, or when the
 # gateway is near the cost cap, so that it still answers.
@@ -145,7 +148,7 @@ class _Audit:
         deadline = time.monotonic() + self.limits.seconds
         tools_checked = False
         last = None
-        pi.prompt(prompt.task(self.job.declaration))
+        pi.prompt(prompt.task(self.job.declaration.entry))
         while self.stop_reason is None:
             left = deadline - time.monotonic()
             if gateway.capped:
@@ -206,7 +209,7 @@ class _Audit:
             problems = ["the answer holds no whole JSON object" +
                         (": it was cut off at the length limit" if message.get("stopReason") == "length" else "")]
         else:
-            self.findings, problems = check_findings(answer, self.job.declaration, codebase, gateway.hub.results)
+            self.findings, problems = check_findings(answer, codebase, gateway.hub.results)
         if not problems:
             return self.ended(COMPLETED)
         if self.steps >= self.limits.steps:

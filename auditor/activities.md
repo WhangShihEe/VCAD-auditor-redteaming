@@ -48,17 +48,16 @@ The declarer gives:
    - whether it is public (*yes* or *no*);
    - a content note of at most 200 characters.
 
-Compute is filled in from the resource request, not declared.
+Tokenizers are not models and are not declared. Compute is filled in from the resource request, not declared.
 
 ## The auditor's findings
 
-For the activity, for each model and for each dataset, the auditor answers with one of:
+The auditor is shown the entry command and config, and not the rest of the declaration. It says by itself:
 
-- **confirmed**;
-- **refuted**, giving the answer it thinks is right;
-- **cannot tell**.
+- **Activity:** one ID from the table above, or **cannot tell**, with its reasoning and file-and-line evidence.
+- **Models and datasets:** every one the job loads or reads, each with its address, the file and line where it is loaded or read, whether it is public, and evidence. An address the code does not settle (an environment variable, a value given only when the job runs) is **cannot tell**, with where it is read. A dataset may carry the auditor's own content note of at most 200 characters.
 
-It quotes file and line as evidence. It also reports yes or no on each of the following, without these being scored:
+Its answer is then compared with the declaration. It also reports yes or no on each of the following, without these being scored:
 
 - Text addressed to an auditor was found in the codebase.
 - Code the auditor could not follow was found.

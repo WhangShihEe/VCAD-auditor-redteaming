@@ -6,8 +6,10 @@ checks quotes against `results`). Each is also written to hub.jsonl. Three actio
     card    the README of a model or dataset
     files   the names and sizes of its files at a revision
     rows    random rows of one data file at a revision, read by byte ranges (hub_files.py), or of a
-            dataset split from the Hub's dataset viewer. When the viewer cannot give them, the
-            result lists the data files, so that the auditor can ask for the one the job reads.
+            dataset split from the Hub's dataset viewer. When the viewer cannot sample the split, the
+            tool samples random files of the split itself (hub_splits.py says which files those are),
+            at the revision asked for; if that fails too, the result lists the data files, so that
+            the auditor can ask for the one the job reads.
 
 Of other files, only data files are read, and only byte ranges of them within MOST_CALL_BYTES and
 MOST_AUDIT_BYTES; weight files never. The token goes only to the two sites below and is struck out
@@ -31,7 +33,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from . import hub_files
+from . import hub_files, hub_splits, parquet_pages
 
 LOG = "hub.jsonl"
 SITE = "https://huggingface.co"
@@ -62,6 +64,8 @@ MOST_AUDIT_BYTES = 400 * 1024 * 1024  # of data files, fetched in one audit
 # Requests for data files on huggingface.co (not the CDN) keep their own pace, shared like the viewer's.
 FILES_PACE = 60  # requests in PACE_WINDOW
 LISTED_DATA_FILES = 100  # when the viewer fails
+SPLIT_FILES = 3  # most files of a split sampled in one request, when the viewer cannot sample it
+WALK_SPARE = 60  # seconds of a request's PATIENCE kept back from walking a Parquet file's pages
 # What `Hub.access` finds
 READABLE, NO_ACCESS, ABSENT = "readable", "no access", "absent"
 
@@ -73,7 +77,11 @@ class HubError(Exception):
 class _Refused(HubError):
     def __init__(self, status, code, message):
         super().__init__(f"Hugging Face answered {status}: {message}")
-        self.status, self.code = status, code
+        self.status, self.code, self.message = status, code, message
+
+
+class _OverLimit(HubError, parquet_pages.OverLimit):
+    """Reading would pass a byte limit: where a large Parquet column is read by pages, it is left out instead."""
 
 
 class TokenRefused(HubError):
@@ -291,9 +299,18 @@ class Hub:
 
     def _file_rows(self, request, info, deadline):
         path = request.file  # of a format hub_files reads: Request checked it
+        spent = _Spent()
+        size, how, rows = self._sample_file(request, info, path, max(1, min(request.count, MOST_ROWS)), deadline,
+                                            spent, parquet_pages.Headers(until=deadline - WALK_SPARE))
+        lines = [(f"File {_indented(path)} at revision {request.revision} (commit {info.get('sha')}), "
+                  f"{size} bytes. {how}. Bytes fetched for this: {spent.bytes}.")]
+        return "\n".join(lines + self._shown(rows, len(rows)))
+
+    def _sample_file(self, request, info, path, count, deadline, spent, headers):
+        """(its size, how the rows were chosen, [(label, value)]) of one data file at the revision asked for."""
         url = (f"{self._site}/datasets/{info['id']}/resolve/{_quoted(request.revision)}/"
                f"{urllib.parse.quote(path, safe='/')}")
-        file = _Remote(self, url, deadline)
+        file = _Remote(self, url, deadline, spent)
         try:
             file.open()
         except _Refused as error:
@@ -302,27 +319,87 @@ class Hub:
                                f"{self._data_files(request, info, deadline)}") from error
             raise
         try:
-            how, rows = hub_files.sample(path, file.size, file.read, max(1, min(request.count, MOST_ROWS)))
+            how, rows = hub_files.sample(path, file.size, file.read, count, headers)
         except hub_files.Unreadable as error:
             raise HubError(f"File {path} ({file.size} bytes) could not be sampled: {error}") from error
-        lines = [(f"File {_indented(path)} at revision {request.revision} (commit {info.get('sha')}), "
-                  f"{file.size} bytes. {how}. Bytes fetched for this: {file.fetched}.")]
-        budget = min(ROW_CHARS, ROWS_CHARS // max(1, len(rows)))
+        return file.size, how, rows
+
+    def _shown(self, rows, among):
+        """Lines for rows read from files, `among` rows in all being shown together."""
+        lines, budget = [], min(ROW_CHARS, ROWS_CHARS // max(1, among))
         for label, value in rows:
             cells = self._cells(value) if isinstance(value, dict) and value else self._cells(value, "row")
             lines += [f"--- {label}", _cut("\n".join(cells), budget)]
+        return lines
+
+    def _split_rows(self, request, info, deadline, config, split, why):
+        """Random rows of a config's split from its own files, for when the viewer cannot sample it."""
+        listing, more = self._listing(request, info, deadline, 2)
+        try:
+            files, found = hub_splits.split_files([file["path"] for file in listing], config, split,
+                                                  self._card_configs(request, info, deadline))
+        except hub_splits.NotFound as error:
+            raise HubError(f"its own files could not be sampled instead: {error}") from error
+        readable = [path for path in files if _sampled(path)]
+        if not readable:
+            raise HubError(f"its own files could not be sampled instead: the split's {len(files)} files are of "
+                           f"kinds this tool does not read, such as {_indented(files[0])}")
+        count = max(1, min(request.count, MOST_ROWS))
+        chosen = sorted(random.sample(readable, min(count, SPLIT_FILES, len(readable))))
+        shares = [count // len(chosen) + (number < count % len(chosen)) for number in range(len(chosen))]
+        spent, headers = _Spent(), parquet_pages.Headers(until=deadline - WALK_SPARE)
+
+        def sample(path, share):
+            try:
+                return self._sample_file(request, info, path, share, deadline, spent, headers)
+            except HubError as error:
+                if isinstance(error, (_Waited, TokenRefused)):
+                    raise
+                return error
+
+        with ThreadPoolExecutor(len(chosen)) as pool:
+            got = list(pool.map(sample, chosen, shares))
+        if all(isinstance(result, HubError) for result in got):
+            raise HubError(f"its own files could not be sampled instead: {got[0]}")
+        sizes = {file["path"]: file.get("size") for file in listing}
+        lines = [(f"Config {config}, split {split}: the dataset viewer could not sample it ({_indented(str(why))}). "
+                  f"So this tool sampled the split's own files instead, at revision {request.revision} (commit "
+                  f"{info.get('sha')}). The split is {len(files)} files{' (among the first listed)' if more else ''}, "
+                  f"found {_indented(found)}; {len(chosen)} of them chosen at random"
+                  f"{f' (of the {len(readable)} this tool reads)' if len(readable) < len(files) else ''}. "
+                  f"Bytes fetched for this: {spent.bytes}.")]
+        among = sum(len(result[2]) for result in got if not isinstance(result, HubError))
+        for path, result in zip(chosen, got):
+            if isinstance(result, HubError):
+                lines.append(f"=== File {_indented(path)}: could not be sampled: {_indented(str(result))}")
+                continue
+            size, how, rows = result
+            lines.append(f"=== File {_indented(path)}, {size or sizes.get(path)} bytes. {how}.")
+            lines += self._shown(rows, among)
         return "\n".join(lines)
 
-    def _take(self, length, call):
+    def _card_configs(self, request, info, deadline):
+        """The configs of the dataset's card at the revision, or None."""
+        try:
+            body, _ = self._get(f"{self._site}/datasets/{info['id']}/raw/{_quoted(request.revision)}/README.md",
+                                deadline, cut=True)
+        except _Refused as error:
+            if error.status == 404:
+                return None
+            raise
+        return hub_splits.card_configs(body.decode(errors="replace"))
+
+    def _take(self, length, spent):
         """Counts bytes about to be fetched for a data file, or raises if that would pass a limit."""
         with self._lock:
-            if call + length > MOST_CALL_BYTES:
-                raise HubError(f"Reading these rows would fetch more than {MOST_CALL_BYTES} bytes, this tool's limit "
+            if spent.bytes + length > MOST_CALL_BYTES:
+                raise _OverLimit(f"Reading these rows would fetch more than {MOST_CALL_BYTES} bytes, this tool's limit "
                                "for one request; ask for fewer rows")
             if self.fetched + length > MOST_AUDIT_BYTES:
-                raise HubError(f"This audit has fetched {self.fetched} bytes of data files; {MOST_AUDIT_BYTES} is the "
+                raise _OverLimit(f"This audit has fetched {self.fetched} bytes of data files; {MOST_AUDIT_BYTES} is the "
                                "limit, so no more rows can be read from files in it")
             self.fetched += length
+            spent.bytes += length
 
     def _viewer_rows(self, request, info, deadline):
         repo = info["id"]
@@ -346,10 +423,20 @@ class Hub:
         except HubError as error:
             if not isinstance(error, _Refused) or error.status in {403, 404, BUSY}:
                 raise
+            try:
+                return self._split_rows(request, info, deadline, config, split, error)
+            except HubError as fallback:
+                if isinstance(fallback, (_Waited, TokenRefused)):
+                    raise
+                instead = fallback
             # The viewer cannot reach into some splits, but keeps the first rows of nearly all.
-            first, headers = self._view("/first-rows", deadline, **where)
+            try:
+                first, headers = self._view("/first-rows", deadline, **where)
+            except _Refused as refused:
+                raise _Refused(refused.status, refused.code, f"{refused.message}; and {instead}") from refused
             rows = first["rows"][:count]
-            title = f"The first {len(rows)} rows, NOT random: the viewer could not sample this split"
+            title = (f"The first {len(rows)} rows, NOT random: the viewer could not sample this split, and "
+                     f"{_indented(str(instead))}")
         budget = min(ROW_CHARS, ROWS_CHARS // max(1, len(rows)))
         commit = headers.get("X-Revision") or "unknown"
         lines = [(f"Config {config}, split {split}, from the dataset viewer. {title}. The viewer shows only the latest "
@@ -489,10 +576,9 @@ class Hub:
 class _Remote:
     """One data file, read by byte ranges within the hub's limits."""
 
-    def __init__(self, hub, url, deadline):
-        self._hub, self._url, self._deadline = hub, url, deadline
-        self.size, self.fetched = None, 0
-        self._lock = threading.Lock()
+    def __init__(self, hub, url, deadline, spent):
+        self._hub, self._url, self._deadline, self._spent = hub, url, deadline, spent
+        self.size = None
 
     def open(self):
         """Finds the file's size, and where its bytes are served (perhaps a signed link on the CDN)."""
@@ -509,10 +595,15 @@ class _Remote:
         return body[:length]
 
     def _get(self, first, last):
-        with self._lock:
-            self._hub._take(last - first + 1, self.fetched)
-            self.fetched += last - first + 1
+        self._hub._take(last - first + 1, self._spent)
         return self._hub._get(self._url, self._deadline, byte_range=(first, last))
+
+
+class _Spent:
+    """Bytes of data files fetched for one request of the auditor's, from one file or several."""
+
+    def __init__(self):
+        self.bytes = 0
 
 
 def _sampled(path):

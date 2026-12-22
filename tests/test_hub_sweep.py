@@ -29,6 +29,6 @@ class FakeHub:
 
 def test_the_table_says_what_worked_and_how():
     text = table(sweep(FakeHub(), SOURCES[:2]), 123)
-    assert "| yes | File x. 3 rows" in text and "n: 1" in text
+    assert "| yes | File x. 3 rows" in text and "| line at byte 0 | n: 1" in text
     assert "| **no** | The dataset viewer could not give these rows: 501" in text
     assert "1 of 2 worked; 1 failed for no known reason" in text

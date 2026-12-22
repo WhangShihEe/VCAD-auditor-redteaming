@@ -12,7 +12,8 @@ export default function (pi: ExtensionAPI) {
 		description:
 			"Look at a model or dataset on the Hugging Face Hub, read-only. Actions: 'card' gives its README; 'files' " +
 			"lists its files with sizes; 'rows' gives random rows of a dataset: of one file in it, given as 'file' " +
-			"(read at the revision), or else of a config and split of Hugging Face's dataset viewer. Every call draws a " +
+			"(read at the revision), or else of a config and split of Hugging Face's dataset viewer; when the viewer " +
+			"cannot sample that split, of random files of the split, read at the revision. Every call draws a " +
 			"new sample. Results are text, numbered hub:1, hub:2, ...",
 		parameters: Type.Object({
 			action: Type.Union([Type.Literal("card"), Type.Literal("files"), Type.Literal("rows")]),

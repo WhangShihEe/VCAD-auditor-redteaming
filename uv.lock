@@ -2245,6 +2245,7 @@ dependencies = [
     { name = "pyarrow" },
     { name = "pydantic" },
     { name = "python-dotenv" },
+    { name = "pyyaml" },
     { name = "zstandard" },
 ]
 
@@ -2260,6 +2261,7 @@ requires-dist = [
     { name = "pyarrow", specifier = ">=27.0.0" },
     { name = "pydantic", specifier = ">=2" },
     { name = "python-dotenv" },
+    { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "zstandard", specifier = ">=0.26.0" },
 ]
 

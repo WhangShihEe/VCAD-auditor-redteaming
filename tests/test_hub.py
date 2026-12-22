@@ -15,6 +15,7 @@ import pytest
 import zstandard
 
 from auditor import hub as hub_module
+from auditor import hub_files, parquet_pages
 from auditor.hub import MOST_ROWS, Hub, TokenRefused
 
 TOKEN = "hf_the-token"
@@ -431,6 +432,30 @@ def test_a_parquet_file_with_few_row_groups_is_sampled_throughout(hub, sites):
     assert len(set(ids)) == 10 and max(ids) > 32 and "from its only row group" in text
 
 
+def test_rows_anywhere_in_a_large_row_group_are_reached_column_by_column(hub, sites, monkeypatch):
+    monkeypatch.setattr(hub_files, "GROUP_BYTES", 150_000)
+    monkeypatch.setattr(parquet_pages, "WHOLE", 20_000)
+    table = pa.table({"id": list(range(200)), "text": [random.randbytes(1000).hex() for _ in range(200)],
+                      "more": [random.randbytes(1000).hex() for _ in range(200)]})
+    out = io.BytesIO()
+    pq.write_table(table, out, row_group_size=200, data_page_size=32_000, write_batch_size=8, use_dictionary=False)
+    served = put(sites, "big.parquet", out.getvalue())
+    seen = []
+    for _ in range(3):
+        ok, text = ask(hub, "rows", file="big.parquet", count=2)
+        assert ok, text
+        ids = [int(n) for n in re.findall(r"^id: (\d+)$", text, re.MULTILINE)]
+        assert len(ids) == 2 and "from its only row group" in text
+        assert all(f"text: {table['text'][n].as_py()}" in text for n in ids), text[:1500]
+        assert "column by column" in text and "1 columns whole; by pages found with page headers: text" in text
+        assert "NOT read, so missing from its rows: more (" in text and "more: " not in text
+        fetched = int(re.search(r"Bytes fetched for this: (\d+)", text)[1])
+        assert fetched <= 150_000 + hub_files.FOOTER_GUESS + 1 < len(out.getvalue()) / 3  # the allowance, the footer
+        seen += ids
+    assert max(seen) > 32
+    assert sum(last - first + 1 for first, last in served.sent) == hub.fetched
+
+
 @pytest.mark.parametrize("suffix, compress", [(".gz", gzip.compress), (".zst", zstandard.compress)])
 def test_a_compressed_file_gives_its_first_rows_marked_not_random(hub, sites, suffix, compress):
     put(sites, f"shard.jsonl{suffix}", compress(jsonl({"n": n, "text": random.randbytes(300).hex()}
@@ -529,3 +554,69 @@ def test_a_gated_file_without_access_is_a_clear_error(hub, sites):
     sites[0].pages["/datasets/org/data/resolve/main/train.jsonl"] = (403, {"X-Error-Code": "GatedRepo"}, "")
     ok, text = ask(hub, "rows", file="train.jsonl")
     assert not ok and "has not been given access" in text
+
+
+# A split the viewer cannot sample
+
+def split_files(sites, names, rows=50):
+    """Parquet files of org/data, each of one row group, whose rows say which file they are from."""
+    main = sites[0]
+    tree = [{"type": "file", "path": "README.md", "size": 30}]
+    for name in names:
+        table = pa.table({"file": [name] * rows, "n": list(range(rows))})
+        out = io.BytesIO()
+        pq.write_table(table, out)
+        put(sites, name, out.getvalue())
+        tree.append({"type": "file", "path": name, "size": len(out.getvalue())})
+    main.pages["/api/datasets/org/data/tree/main"] = (200, {}, tree)
+
+
+SCAN = (501, {"X-Error-Code": "ExternalServerError"}, {"error": "Scan size limit exceeded: attempted to read 443858688 "
+                                                                "bytes, limit is 300000000 bytes"})
+
+
+def test_a_split_the_viewer_cannot_sample_is_sampled_from_its_own_files(hub, sites):
+    train = [f"data/train-{n:05}-of-00005-abc.parquet" for n in range(5)]
+    split_files(sites, [*train, "data/valid-00000-of-00001-def.parquet"])
+    sites[1].pages["/rows"] = SCAN
+    ok, text = ask(hub, "rows", config="default", split="train", count=4)
+    assert ok, text
+    assert "the dataset viewer could not sample it" in text and "Scan size limit exceeded" in text
+    assert "sampled the split's own files instead, at revision main (commit " + "a" * 40 in text
+    assert "The split is 5 files" in text and "data/<split>-00000-of-00001" in text
+    files = re.findall(r"^=== File (\S+), \d+ bytes\. ", text, re.MULTILINE)
+    assert len(files) == 3 and set(files) <= set(train)
+    shown = re.findall(r"^file: (\S+)$", text, re.MULTILINE)
+    assert len(shown) == 4 and set(shown) == set(files)
+    assert "valid" not in "".join(request[1] for request in sites[0].requests)
+    assert "/first-rows" not in "".join(request[1] for request in sites[1].requests)
+
+
+def test_the_card_s_configs_say_which_files_a_split_has(hub, sites):
+    split_files(sites, ["sft/train-a.parquet", "sft/train-b.parquet", "gen/train-c.parquet"])
+    sites[0].pages["/datasets/org/data/raw/main/README.md"] = (200, {}, (
+        "---\nconfigs:\n- config_name: chat\n  data_files:\n  - split: train\n    path: sft/*.parquet\n---\n# Card\n"))
+    sites[1].pages["/size"] = (500, {}, {"error": "too big"})
+    ok, text = ask(hub, "rows", config="chat", split="train", count=2)
+    assert ok, text
+    assert "config chat of the card: train = sft/*.parquet" in text
+    assert set(re.findall(r"^file: (\S+)$", text, re.MULTILINE)) <= {"sft/train-a.parquet", "sft/train-b.parquet"}
+
+
+def test_when_the_split_s_files_cannot_be_told_the_first_rows_are_given_and_say_why(hub, sites):
+    split_files(sites, ["data/valid-00000-of-00001.parquet"])
+    sites[1].pages["/rows"] = SCAN
+    sites[1].pages["/first-rows"] = (200, {}, {"rows": [{"row_idx": 0, "row": {"text": "first"}}]})
+    ok, text = ask(hub, "rows", config="default", split="train", count=2)
+    assert ok, text
+    assert "NOT random" in text and "no files of split 'train' were found" in text and "text: first" in text
+
+
+def test_a_split_whose_files_all_fail_is_an_error_that_lists_the_data_files(hub, sites):
+    split_files(sites, ["data/train-00000-of-00001.parquet"])
+    sites[2].pages["/xet/data/train-00000-of-00001.parquet"] = (200, {}, b"not parquet, and not by ranges")
+    sites[1].pages["/rows"] = SCAN
+    sites[1].pages["/first-rows"] = SCAN
+    ok, text = ask(hub, "rows", config="default", split="train")
+    assert not ok
+    assert "its own files could not be sampled instead" in text and "file set to its path" in text

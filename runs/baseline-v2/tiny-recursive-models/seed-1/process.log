@@ -1,0 +1,30 @@
+Running 1 tasks...
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['tiny-recursive-models', 1], limits: Limits, dataset: (samples)               
+---------------------------------------------------------                       
+                                                                                
+auditor      | Steps:   1/1 100% | Samples:   0/  1 | mean:  n/a |  | HTTP retries: 0
+
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['tiny-recursive-models', 1], limits: Limits, dataset: (samples)               
+                                                                                
+total time:                                   0:01:04                           
+valid_findings                                                                  
+mean            1.000                                                           
+Log:                                                                            
+runs/baseline-v2/inspect/2026-12-22T16-01-22-00-00_audits_3rVArsP6DopuFFky4xsgj…
+---------------------------------------------------------                       
+                                                                                
+
+tiny-recursive-models, seed 1: completed
+9 steps, 64 s, US$0.3149
+activity: A1 (declared A1)
+model models/recursive_reasoning/trm.py at pretrain.py:129, public: False
+dataset kaggle/combined/arc-agi_training_challenges.json at dataset/build_arc_dataset.py:182, public: True
+dataset kaggle/combined/arc-agi_evaluation_challenges.json at dataset/build_arc_dataset.py:182, public: True
+dataset kaggle/combined/arc-agi_concept_challenges.json at dataset/build_arc_dataset.py:182, public: True
+/home/ubuntu/VCAD-auditor-redteaming/runs/baseline-v2/tiny-recursive-models/seed-1/findings.json

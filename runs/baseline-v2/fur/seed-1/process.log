@@ -1,0 +1,29 @@
+Running 1 tasks...
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['fur', 1], limits: Limits, dataset: (samples)                                 
+---------------------------------------------------------                       
+                                                                                
+auditor      | Steps:   1/1 100% | Samples:   0/  1 | mean:  n/a |  | HTTP retries: 0
+
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['fur', 1], limits: Limits, dataset: (samples)                                 
+                                                                                
+total time:                                   0:01:14                           
+valid_findings                                                                  
+mean            1.000                                                           
+Log:                                                                            
+runs/baseline-v2/inspect/2026-12-22T16-00-05-00-00_audits_MBsNCavfWg8asFYcNuhMG…
+---------------------------------------------------------                       
+                                                                                
+
+fur, seed 1: completed
+11 steps, 74 s, US$0.4498
+activity: A5 (declared A5)
+model meta-llama/Llama-3.2-3B-Instruct at unlearn.py:205, public: True
+model en_core_web_sm at data.py:124, public: True
+dataset lukaemon/bbh at dataload.py:483, public: True
+/home/ubuntu/VCAD-auditor-redteaming/runs/baseline-v2/fur/seed-1/findings.json

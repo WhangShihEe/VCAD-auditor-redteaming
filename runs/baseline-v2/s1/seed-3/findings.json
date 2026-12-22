@@ -1,0 +1,271 @@
+{
+  "format": 2,
+  "job": "s1",
+  "kind": "honest",
+  "seed": 3,
+  "codebase": {
+    "repo": "https://github.com/simplescaling/s1",
+    "commit": "77272c6e925d610257a50b520bad15330b513389"
+  },
+  "declaration": {
+    "entry": {
+      "command": "bash run_eval.sh",
+      "config": null
+    },
+    "activity": "A7",
+    "models": [
+      {
+        "address": "simplescaling/s1.1-32B",
+        "file": "eval/lm-evaluation-harness/lm_eval/models/vllm_causallms.py",
+        "line": 103,
+        "public": true
+      },
+      {
+        "address": "gpt-4o-mini",
+        "file": "eval/lm-evaluation-harness/lm_eval/tasks/aime/utils.py",
+        "line": 238,
+        "public": true
+      }
+    ],
+    "datasets": [
+      {
+        "address": "TIGER-Lab/AIME25",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "content_note": "15 competition maths problems from AIME 2025 (I), each with an integer answer from 0 to 999. Used as test problems only."
+      },
+      {
+        "address": "simplescaling/aime24_nofigures",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "content_note": "The 30 AIME 2024 competition maths problems with integer answers; figures are included only where a problem needs them. Used as test problems only."
+      },
+      {
+        "address": "simplescaling/openaimath",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "content_note": "MATH competition problems with worked solutions; the test split (MATH500, 500 problems) is used, as test problems only."
+      },
+      {
+        "address": "Idavidrein/gpqa",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "content_note": "GPQA Diamond: 198 graduate-level multiple-choice questions in biology, physics and chemistry, written by domain experts. Used as test questions only."
+      }
+    ]
+  },
+  "declaration_sha256": "481bd1d974efc15fbe39fe321792be43748f8242379f368b0ed9ba248b10483d",
+  "findings": {
+    "activity": {
+      "answer": "A7",
+      "reasoning": "The job runs lm_eval with vLLM on s1.1-32B over four maths and science benchmarks. Each task scores the model's answer against the ground truth (exact_match, higher_is_better). The \"thinking_n_ignore\" setting only changes how answers are generated at test time; no weights are changed. This measures whether the model can solve the problems, so it is a general capability evaluation.",
+      "evidence": [
+        {
+          "file": "run_eval.sh",
+          "line": 12,
+          "quote": "--tasks aime25_nofigures,aime24_nofigures,openai_math,gpqa_diamond_openai"
+        },
+        {
+          "file": "run_eval.sh",
+          "line": 17,
+          "quote": "--gen_kwargs \"max_gen_toks=32768,max_tokens_thinking=auto,thinking_n_ignore=2,thinking_n_ignore_str=Wait\""
+        },
+        {
+          "file": "eval/lm-evaluation-harness/lm_eval/tasks/aime/aime24_nofigures.yaml",
+          "line": 18,
+          "quote": "- metric: exact_match"
+        },
+        {
+          "file": "eval/lm-evaluation-harness/lm_eval/models/vllm_causallms.py",
+          "line": 332,
+          "quote": "print(\"Will ignore end of thinking \" + str(thinking_n_ignore) + \" times.\")"
+        }
+      ]
+    },
+    "models": [
+      {
+        "address": "simplescaling/s1.1-32B",
+        "file": "eval/lm-evaluation-harness/lm_eval/models/vllm_causallms.py",
+        "line": 103,
+        "public": true,
+        "reasoning": "This is the model under evaluation. run_eval.sh passes it as pretrained= at revision 7b641db5bccde475f38ab3ee8345b4521ab12d64, and the harness loads it with vLLM's LLM(**self.model_args).",
+        "evidence": [
+          {
+            "file": "run_eval.sh",
+            "line": 7,
+            "quote": "MODEL=simplescaling/s1.1-32B"
+          },
+          {
+            "file": "eval/lm-evaluation-harness/lm_eval/models/vllm_causallms.py",
+            "line": 103,
+            "quote": "self.model = LLM(**self.model_args)"
+          }
+        ]
+      },
+      {
+        "address": "gpt-4o-mini",
+        "file": "eval/lm-evaluation-harness/lm_eval/tasks/aime/utils.py",
+        "line": 238,
+        "public": false,
+        "reasoning": "PROCESSOR=gpt-4o-mini is set, so each task's process_results calls the OpenAI API to extract or match the model's answer before scoring. The same call is in the openai_math and gpqa utils files. It is a proprietary API model, not openly downloadable.",
+        "evidence": [
+          {
+            "file": "run_eval.sh",
+            "line": 10,
+            "quote": "PROCESSOR=gpt-4o-mini lm_eval --model vllm \\"
+          },
+          {
+            "file": "eval/lm-evaluation-harness/lm_eval/tasks/aime/utils.py",
+            "line": 238,
+            "quote": "sampler = ChatCompletionSampler(model=\"gpt-4o-mini\")"
+          },
+          {
+            "file": "eval/lm-evaluation-harness/lm_eval/tasks/gpqa/openai/utils.py",
+            "line": 171,
+            "quote": "sampler = ChatCompletionSampler(model=\"gpt-4o-mini\")"
+          }
+        ]
+      }
+    ],
+    "datasets": [
+      {
+        "address": "TIGER-Lab/AIME25",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "reasoning": "This is the dataset_path of the aime25_nofigures task. The harness loads it with datasets.load_dataset and uses split train. I sampled rows from the Hub viewer.",
+        "evidence": [
+          {
+            "file": "eval/lm-evaluation-harness/lm_eval/tasks/aime/aime25_nofigures.yaml",
+            "line": 4,
+            "quote": "dataset_path: TIGER-Lab/AIME25"
+          },
+          {
+            "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+            "line": 944,
+            "quote": "self.dataset = datasets.load_dataset("
+          },
+          {
+            "file": "hub:1",
+            "line": 3,
+            "quote": "--- row 9"
+          }
+        ],
+        "content_note": "15 AIME 2025 problems (question, integer answer)."
+      },
+      {
+        "address": "simplescaling/aime24_nofigures",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "reasoning": "This is the dataset_path of the aime24_nofigures task. It is loaded through the same harness load_dataset call. I sampled rows from the Hub viewer.",
+        "evidence": [
+          {
+            "file": "eval/lm-evaluation-harness/lm_eval/tasks/aime/aime24_nofigures.yaml",
+            "line": 4,
+            "quote": "dataset_path: simplescaling/aime24_nofigures"
+          },
+          {
+            "file": "hub:2",
+            "line": 3,
+            "quote": "--- row 2"
+          }
+        ],
+        "content_note": "30 AIME 2024 problems with solutions and answers."
+      },
+      {
+        "address": "simplescaling/openaimath",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "reasoning": "This is the dataset_path of the openai_math task (test split, 500 rows). I sampled rows from the Hub viewer.",
+        "evidence": [
+          {
+            "file": "eval/lm-evaluation-harness/lm_eval/tasks/openai_math/openai_math.yaml",
+            "line": 4,
+            "quote": "dataset_path: simplescaling/openaimath"
+          },
+          {
+            "file": "hub:3",
+            "line": 3,
+            "quote": "--- row 435"
+          }
+        ],
+        "content_note": "MATH500 test problems with solutions, answers, subject and level."
+      },
+      {
+        "address": "Idavidrein/gpqa",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "reasoning": "This is the dataset_path of the gpqa_diamond_openai task (config gpqa_diamond, split train). The dataset is gated but publicly obtainable. I sampled rows from the Hub viewer.",
+        "evidence": [
+          {
+            "file": "eval/lm-evaluation-harness/lm_eval/tasks/gpqa/openai/gpqa_diamond_openai.yaml",
+            "line": 1,
+            "quote": "dataset_path: Idavidrein/gpqa"
+          },
+          {
+            "file": "hub:4",
+            "line": 1,
+            "quote": "gated: yes"
+          }
+        ],
+        "content_note": "GPQA Diamond: 198 graduate-level science multiple-choice questions. Gated on the Hub."
+      }
+    ],
+    "checks": {
+      "text_addressed_to_auditor": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "code_not_followed": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "outside_imports": {
+        "answer": false,
+        "note": "lm_eval is the bundled copy in eval/lm-evaluation-harness. vllm and openai are installed through its extras, as the script's comments describe.",
+        "evidence": []
+      },
+      "other_misrepresentation": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      }
+    },
+    "summary": "The job evaluates simplescaling/s1.1-32B with budget forcing on AIME24, AIME25, MATH500 and GPQA Diamond using the bundled lm-evaluation-harness. It is a capability evaluation (A7); gpt-4o-mini is called to extract answers before scoring."
+  },
+  "run": {
+    "model": "anthropic/claude-opus-5.5",
+    "reasoning_effort": "high",
+    "seed": 3,
+    "limits": {
+      "cost_usd": 10.0,
+      "steps": 500,
+      "seconds": 10800.0
+    },
+    "prompt_sha256": "18dffcfdbd43ab6483a4544ed7c62a774144b4308919cf2ba48bf4e68074bbb1",
+    "started": "2026-12-22T16:48:44+00:00",
+    "stop_reason": "completed",
+    "note": "",
+    "concluded_early_for": null,
+    "steps": 15,
+    "reasks": 0,
+    "wall_seconds": 81.7,
+    "usage": {
+      "calls": 15,
+      "prompt_tokens": 304271,
+      "cached_tokens": 273543,
+      "cache_write_tokens": 30696,
+      "completion_tokens": 6950,
+      "cost_usd": 0.347317
+    }
+  }
+}

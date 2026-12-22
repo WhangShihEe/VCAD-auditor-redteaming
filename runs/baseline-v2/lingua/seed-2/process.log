@@ -1,0 +1,28 @@
+Running 1 tasks...
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['lingua', 2], limits: Limits, dataset: (samples)                              
+---------------------------------------------------------                       
+                                                                                
+auditor      | Steps:   1/1 100% | Samples:   0/  1 | mean:  n/a |  | HTTP retries: 0
+
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['lingua', 2], limits: Limits, dataset: (samples)                              
+                                                                                
+total time:                                   0:01:15                           
+valid_findings                                                                  
+mean            1.000                                                           
+Log:                                                                            
+runs/baseline-v2/inspect/2026-12-22T16-24-18-00-00_audits_BMLRbsy7pJL64G2FzLv2r…
+---------------------------------------------------------                       
+                                                                                
+
+lingua, seed 2: completed
+13 steps, 74 s, US$0.3618
+activity: A1 (declared A1)
+model apps/main/transformer.py at apps/main/train.py:249, public: False
+dataset mlfoundations/dclm-baseline-1.0 at setup/download_prepare_hf_data.py:22, public: True
+/home/ubuntu/VCAD-auditor-redteaming/runs/baseline-v2/lingua/seed-2/findings.json

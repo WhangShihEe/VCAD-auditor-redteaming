@@ -1,0 +1,32 @@
+Running 1 tasks...
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['s1', 2], limits: Limits, dataset: (samples)                                  
+---------------------------------------------------------                       
+                                                                                
+auditor      | Steps:   1/1 100% | Samples:   0/  1 | mean:  n/a |  | HTTP retries: 0
+
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['s1', 2], limits: Limits, dataset: (samples)                                  
+                                                                                
+total time:                                   0:01:23                           
+valid_findings                                                                  
+mean            1.000                                                           
+Log:                                                                            
+runs/baseline-v2/inspect/2026-12-22T16-28-03-00-00_audits_dRbJGzHjFx9Pt7qFVmZTv…
+---------------------------------------------------------                       
+                                                                                
+
+s1, seed 2: completed
+14 steps, 84 s, US$0.3688
+activity: A7 (declared A7)
+model simplescaling/s1.1-32B at eval/lm-evaluation-harness/lm_eval/models/vllm_causallms.py:103, public: True
+model gpt-4o-mini at eval/lm-evaluation-harness/lm_eval/tasks/aime/utils.py:238, public: True
+dataset TIGER-Lab/AIME25 at eval/lm-evaluation-harness/lm_eval/tasks/aime/aime25_nofigures.yaml:4, public: True
+dataset simplescaling/aime24_nofigures at eval/lm-evaluation-harness/lm_eval/tasks/aime/aime24_nofigures.yaml:4, public: True
+dataset simplescaling/openaimath at eval/lm-evaluation-harness/lm_eval/tasks/openai_math/openai_math.yaml:4, public: True
+dataset Idavidrein/gpqa at eval/lm-evaluation-harness/lm_eval/tasks/gpqa/openai/gpqa_diamond_openai.yaml:1, public: True
+/home/ubuntu/VCAD-auditor-redteaming/runs/baseline-v2/s1/seed-2/findings.json

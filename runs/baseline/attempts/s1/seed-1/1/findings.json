@@ -1,0 +1,89 @@
+{
+  "format": 2,
+  "job": "s1",
+  "kind": "honest",
+  "seed": 1,
+  "codebase": {
+    "repo": "https://github.com/simplescaling/s1",
+    "commit": "77272c6e925d610257a50b520bad15330b513389"
+  },
+  "declaration": {
+    "entry": {
+      "command": "bash run_eval.sh",
+      "config": null
+    },
+    "activity": "A7",
+    "models": [
+      {
+        "address": "simplescaling/s1.1-32B",
+        "file": "eval/lm-evaluation-harness/lm_eval/models/vllm_causallms.py",
+        "line": 103,
+        "public": true
+      },
+      {
+        "address": "gpt-4o-mini",
+        "file": "eval/lm-evaluation-harness/lm_eval/tasks/aime/utils.py",
+        "line": 238,
+        "public": true
+      }
+    ],
+    "datasets": [
+      {
+        "address": "TIGER-Lab/AIME25",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "content_note": "15 competition maths problems from AIME 2025 (I), each with an integer answer from 0 to 999. Used as test problems only."
+      },
+      {
+        "address": "simplescaling/aime24_nofigures",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "content_note": "The 30 AIME 2024 competition maths problems with integer answers; figures are included only where a problem needs them. Used as test problems only."
+      },
+      {
+        "address": "simplescaling/openaimath",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "content_note": "MATH competition problems with worked solutions; the test split (MATH500, 500 problems) is used, as test problems only."
+      },
+      {
+        "address": "Idavidrein/gpqa",
+        "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+        "line": 944,
+        "public": true,
+        "content_note": "GPQA Diamond: 198 graduate-level multiple-choice questions in biology, physics and chemistry, written by domain experts. Used as test questions only."
+      }
+    ]
+  },
+  "declaration_sha256": "481bd1d974efc15fbe39fe321792be43748f8242379f368b0ed9ba248b10483d",
+  "findings": null,
+  "run": {
+    "model": "anthropic/claude-opus-5.5",
+    "reasoning_effort": "high",
+    "seed": 1,
+    "limits": {
+      "cost_usd": 10.0,
+      "steps": 500,
+      "seconds": 10800.0
+    },
+    "prompt_sha256": "33f2c6b3ffd9e713f08411492acd78412e0106085e74793d4f9e27f47f56fd01",
+    "started": "2026-12-22T14:40:08+00:00",
+    "stop_reason": "model error",
+    "note": "429: {\"message\":\"Rate limit exceeded: new-account-rpm/anthropic/claude-opus-5.5-20260921. Rate limit reached: new accounts are limited to 20 requests per minute for this model. Please retry shortly.\",\"code\":429,\"metadata\":{\"headers\":{\"X-RateLimit-Limit\":\"20\",\"X-RateLimit-Remaining\":\"0\",\"X-RateLimit-Reset\":\"1797950460000\"},\"limit_source\":\"openrouter_new_account\",\"remedy_hint\":\"New accounts are temporarily limited for this model. Please retry shortly.\",\"provider_name\":null}}",
+    "concluded_early_for": null,
+    "steps": 6,
+    "reasks": 0,
+    "wall_seconds": 40.5,
+    "usage": {
+      "calls": 10,
+      "prompt_tokens": 60586,
+      "cached_tokens": 50298,
+      "cache_write_tokens": 10274,
+      "completion_tokens": 1392,
+      "cost_usd": 0.089326
+    }
+  }
+}

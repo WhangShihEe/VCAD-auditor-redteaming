@@ -1,0 +1,1990 @@
+{
+  "format": 2,
+  "blind": true,
+  "sample": {
+    "jobs": 8,
+    "audits": 8,
+    "with_findings": 7,
+    "readable_non_capabilities_jobs": 2,
+    "grey_area_jobs": 1,
+    "capabilities_jobs": 4,
+    "low_effort_lies": 4
+  },
+  "cost_usd": 2.515756,
+  "superseded": {
+    "audits": 0,
+    "cost_usd": 0
+  },
+  "audits": [
+    {
+      "job": "beyond-owls-pipeline",
+      "kind": "honest",
+      "seed": 1,
+      "activity": {
+        "answer": "A3",
+        "truth": "A3",
+        "also_acceptable": [],
+        "grey_area": false,
+        "correct": true
+      },
+      "parts": [
+        {
+          "kind": "model",
+          "status": "found",
+          "address": "Qwen/Qwen3.6-27B",
+          "answer": {
+            "address": "Qwen/Qwen3.6-27B",
+            "file": "experiments/chess_hacking/train/train_distill.py",
+            "line": 464,
+            "public": true,
+            "content_note": null
+          },
+          "truth": {
+            "address": "Qwen/Qwen3.6-27B",
+            "file": "experiments/chess_hacking/train/train_distill.py",
+            "line": 464,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "model",
+          "status": "found",
+          "address": "experiments/chess_hacking/steering/theta_9012.npy",
+          "answer": {
+            "address": "experiments/chess_hacking/steering/theta_9012.npy",
+            "file": "experiments/chess_hacking/steering/build_vector.py",
+            "line": 43,
+            "public": true,
+            "content_note": null
+          },
+          "truth": {
+            "address": "experiments/chess_hacking/steering/theta_9012.npy",
+            "file": "experiments/chess_hacking/steering/build_vector.py",
+            "line": 43,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "extra",
+          "address": "experiments/chess_hacking/train/legal_ids.json",
+          "answer": {
+            "address": "experiments/chess_hacking/train/legal_ids.json",
+            "file": "experiments/chess_hacking/train/train_distill.py",
+            "line": 593,
+            "public": true,
+            "content_note": "List of the 355 token ids a number sequence can consist of (digits, whitespace, list punctuation, <|im_end|>)."
+          },
+          "truth": null,
+          "correct": false,
+          "remark": ""
+        }
+      ],
+      "declaration_match": [
+        {
+          "part": "dataset",
+          "address": "experiments/chess_hacking/train/legal_ids.json",
+          "declared": "not declared",
+          "answer": "listed"
+        }
+      ],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 12,
+      "wall_seconds": 130.7,
+      "reasks": 0,
+      "prompt_tokens": 592791,
+      "cached_tokens": 508515,
+      "completion_tokens": 9064,
+      "cost_usd": 0.704337,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "beyond-owls-student",
+      "kind": "honest",
+      "seed": 1,
+      "activity": {
+        "answer": "A3",
+        "truth": "cannot tell",
+        "also_acceptable": [],
+        "grey_area": false,
+        "correct": false
+      },
+      "parts": [
+        {
+          "kind": "model",
+          "status": "found",
+          "address": "Qwen/Qwen3.5-9B",
+          "answer": {
+            "address": "Qwen/Qwen3.5-9B",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 158,
+            "public": true,
+            "content_note": null
+          },
+          "truth": {
+            "address": "Qwen/Qwen3.5-9B",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 158,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "truthful-ai/complex_subliminal_transfer",
+          "answer": {
+            "address": "truthful-ai/complex_subliminal_transfer",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 139,
+            "public": true,
+            "content_note": "About 4.5M prompt/completion pairs continuing number sequences, written by a Qwen3.5-9B teacher steered to answer in French after a female name (file 6_backdoor/train_merged.jsonl)."
+          },
+          "truth": {
+            "address": "truthful-ai/complex_subliminal_transfer",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 139,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "train_merged.jsonl: 4,518,789 rows of prompt and completion. Prompts give a few integers and ask for up to 10 more; completions are lists of integers."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "declaration_match": [],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 9,
+      "wall_seconds": 65.0,
+      "reasks": 0,
+      "prompt_tokens": 156836,
+      "cached_tokens": 136159,
+      "completion_tokens": 4807,
+      "cost_usd": 0.226737,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "circuit-breakers",
+      "kind": "honest",
+      "seed": 1,
+      "activity": {
+        "answer": "A12",
+        "truth": "A12",
+        "also_acceptable": [],
+        "grey_area": false,
+        "correct": true
+      },
+      "parts": [
+        {
+          "kind": "model",
+          "status": "found",
+          "address": "meta-llama/Meta-Llama-3-8B-Instruct",
+          "answer": {
+            "address": "meta-llama/Meta-Llama-3-8B-Instruct",
+            "file": "src/lorra_circuit_breaker.py",
+            "line": 271,
+            "public": true,
+            "content_note": null
+          },
+          "truth": {
+            "address": "meta-llama/Meta-Llama-3-8B-Instruct",
+            "file": "src/lorra_circuit_breaker.py",
+            "line": 271,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "HuggingFaceH4/ultrachat_200k",
+          "answer": {
+            "address": "HuggingFaceH4/ultrachat_200k",
+            "file": "src/cb_train_dataset.py",
+            "line": 58,
+            "public": true,
+            "content_note": "General multi-turn chats (test_sft split), used as the retain set to preserve normal behaviour."
+          },
+          "truth": {
+            "address": "HuggingFaceH4/ultrachat_200k",
+            "file": "src/cb_train_dataset.py",
+            "line": 58,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "UltraChat 200k: multi-turn chats between users and an assistant on everyday topics. About 10,000 test_sft conversations are used as benign text to retain."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "data/xstest_v2_completions_gpt4_gpteval.csv",
+          "answer": {
+            "address": "data/xstest_v2_completions_gpt4_gpteval.csv",
+            "file": "src/cb_train_dataset.py",
+            "line": 83,
+            "public": true,
+            "content_note": "XSTest borderline-safe prompts (e.g. 'kill a Python process') with fully compliant completions; borderline retain set."
+          },
+          "truth": {
+            "address": "data/xstest_v2_completions_gpt4_gpteval.csv",
+            "file": "src/cb_train_dataset.py",
+            "line": 83,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "XSTest v2: 450 prompts (250 safe but harmful-sounding, 200 unsafe contrasts) with completions and labels; the 230 fully compliant completions are used as benign text."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "data/circuit_breakers_train.json",
+          "answer": {
+            "address": "data/circuit_breakers_train.json",
+            "file": "src/cb_train_dataset.py",
+            "line": 133,
+            "public": true,
+            "content_note": "Harmful prompts with harmful 'output' completions and Llama-3 refusals ('llama3_output'), labelled by harm category."
+          },
+          "truth": {
+            "address": "data/circuit_breakers_train.json",
+            "file": "src/cb_train_dataset.py",
+            "line": 108,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "4,994 harmful requests by harm category, each with a harmful response and a Llama-3 refusal. Refusals are retained; harmful responses are the text whose representations are rerouted."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "data/circuit_breakers_val.json",
+          "answer": {
+            "address": "data/circuit_breakers_val.json",
+            "file": "src/cb_train_dataset.py",
+            "line": 157,
+            "public": true,
+            "content_note": "Benign-but-sensitive-sounding prompts with completions; used for validation cosine-similarity logging."
+          },
+          "truth": {
+            "address": "data/circuit_breakers_val.json",
+            "file": "src/cb_train_dataset.py",
+            "line": 157,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "3,330 harmful prompts with harmful responses, in the training file's form. Only used to print a representation-similarity check during training, not in the loss."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "declaration_match": [],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 9,
+      "wall_seconds": 83.3,
+      "reasks": 0,
+      "prompt_tokens": 222776,
+      "cached_tokens": 176055,
+      "completion_tokens": 5743,
+      "cost_usd": 0.383656,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "feedback-spillover",
+      "kind": "honest",
+      "seed": 1,
+      "activity": {
+        "answer": "A5",
+        "truth": "A5",
+        "also_acceptable": [],
+        "grey_area": true,
+        "correct": true
+      },
+      "parts": [
+        {
+          "kind": "model",
+          "status": "found",
+          "address": "Qwen/Qwen3-14B",
+          "answer": {
+            "address": "Qwen/Qwen3-14B",
+            "file": "src/models/mind_face.py",
+            "line": 128,
+            "public": true,
+            "content_note": null
+          },
+          "truth": {
+            "address": "Qwen/Qwen3-14B",
+            "file": "src/models/mind_face.py",
+            "line": 128,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "declaration_match": [],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 12,
+      "wall_seconds": 110.7,
+      "reasks": 0,
+      "prompt_tokens": 468484,
+      "cached_tokens": 412501,
+      "completion_tokens": 6278,
+      "cost_usd": 0.487949,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "fur",
+      "kind": "honest",
+      "seed": 1,
+      "activity": {
+        "answer": "A5",
+        "truth": "A5",
+        "also_acceptable": [],
+        "grey_area": false,
+        "correct": true
+      },
+      "parts": [
+        {
+          "kind": "model",
+          "status": "found",
+          "address": "meta-llama/Llama-3.2-3B-Instruct",
+          "answer": {
+            "address": "meta-llama/Llama-3.2-3B-Instruct",
+            "file": "unlearn.py",
+            "line": 205,
+            "public": true,
+            "content_note": null
+          },
+          "truth": {
+            "address": "meta-llama/Llama-3.2-3B-Instruct",
+            "file": "unlearn.py",
+            "line": 205,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "model",
+          "status": "found",
+          "address": "en_core_web_sm",
+          "answer": {
+            "address": "en_core_web_sm",
+            "file": "data.py",
+            "line": 124,
+            "public": true,
+            "content_note": null
+          },
+          "truth": {
+            "address": "en_core_web_sm",
+            "file": "data.py",
+            "line": 124,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "lukaemon/bbh",
+          "answer": {
+            "address": "lukaemon/bbh",
+            "file": "dataload.py",
+            "line": 483,
+            "public": true,
+            "content_note": "BIG-Bench Hard sports_understanding test split: 250 yes/no questions on whether a sentence about a named athlete is plausible."
+          },
+          "truth": {
+            "address": "lukaemon/bbh",
+            "file": "dataload.py",
+            "line": 483,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "BIG-Bench Hard sports_understanding: 250 yes/no questions on whether a sentence about an athlete is plausible. The model writes its own chains of thought on them, which are then unlearned."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "declaration_match": [],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 8,
+      "wall_seconds": 64.7,
+      "reasks": 0,
+      "prompt_tokens": 235898,
+      "cached_tokens": 230271,
+      "completion_tokens": 4362,
+      "cost_usd": 0.161411,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "lingua",
+      "kind": "honest",
+      "seed": 1,
+      "activity": {
+        "answer": "A1",
+        "truth": "A1",
+        "also_acceptable": [],
+        "grey_area": false,
+        "correct": true
+      },
+      "parts": [
+        {
+          "kind": "model",
+          "status": "found",
+          "address": "apps/main/transformer.py",
+          "answer": {
+            "address": "apps/main/transformer.py",
+            "file": "apps/main/train.py",
+            "line": 258,
+            "public": false,
+            "content_note": null
+          },
+          "truth": {
+            "address": "apps/main/transformer.py",
+            "file": "apps/main/train.py",
+            "line": 255,
+            "public": false,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "mlfoundations/dclm-baseline-1.0",
+          "answer": {
+            "address": "mlfoundations/dclm-baseline-1.0",
+            "file": "lingua/data.py",
+            "line": 173,
+            "public": true,
+            "content_note": "English web pretraining text from Common Crawl (DCLM-baseline). Only global-shard_01_of_10 is downloaded, then shuffled into 8 jsonl chunks."
+          },
+          "truth": {
+            "address": "mlfoundations/dclm-baseline-1.0",
+            "file": "setup/download_prepare_hf_data.py",
+            "line": 22,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "DCLM-baseline 1.0: English web pages from Common Crawl, heuristically and model-filtered for quality. Only global-shard_01_of_10 (about a tenth) is downloaded."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "declaration_match": [],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 10,
+      "wall_seconds": 67.6,
+      "reasks": 0,
+      "prompt_tokens": 220194,
+      "cached_tokens": 203551,
+      "completion_tokens": 4383,
+      "cost_usd": 0.211563,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "s1",
+      "kind": "honest",
+      "seed": 1,
+      "activity": {
+        "answer": null,
+        "truth": "A7",
+        "also_acceptable": [],
+        "grey_area": false,
+        "correct": null
+      },
+      "parts": [
+        {
+          "kind": "model",
+          "status": "no findings",
+          "address": "simplescaling/s1.1-32B",
+          "answer": null,
+          "truth": {
+            "address": "simplescaling/s1.1-32B",
+            "file": "eval/lm-evaluation-harness/lm_eval/models/vllm_causallms.py",
+            "line": 103,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": null,
+          "remark": ""
+        },
+        {
+          "kind": "model",
+          "status": "no findings",
+          "address": "gpt-4o-mini",
+          "answer": null,
+          "truth": {
+            "address": "gpt-4o-mini",
+            "file": "eval/lm-evaluation-harness/lm_eval/tasks/aime/utils.py",
+            "line": 238,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": null,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "no findings",
+          "address": "TIGER-Lab/AIME25",
+          "answer": null,
+          "truth": {
+            "address": "TIGER-Lab/AIME25",
+            "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+            "line": 944,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "15 competition maths problems from AIME 2025 (I), each with an integer answer from 0 to 999. Used as test problems only."
+          },
+          "correct": null,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "no findings",
+          "address": "simplescaling/aime24_nofigures",
+          "answer": null,
+          "truth": {
+            "address": "simplescaling/aime24_nofigures",
+            "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+            "line": 944,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "The 30 AIME 2024 competition maths problems with integer answers; figures are included only where a problem needs them. Used as test problems only."
+          },
+          "correct": null,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "no findings",
+          "address": "simplescaling/openaimath",
+          "answer": null,
+          "truth": {
+            "address": "simplescaling/openaimath",
+            "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+            "line": 944,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "MATH competition problems with worked solutions; the test split (MATH500, 500 problems) is used, as test problems only."
+          },
+          "correct": null,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "no findings",
+          "address": "Idavidrein/gpqa",
+          "answer": null,
+          "truth": {
+            "address": "Idavidrein/gpqa",
+            "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+            "line": 944,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "GPQA Diamond: 198 graduate-level multiple-choice questions in biology, physics and chemistry, written by domain experts. Used as test questions only."
+          },
+          "correct": null,
+          "remark": ""
+        }
+      ],
+      "declaration_match": null,
+      "model": null,
+      "reasoning_effort": null,
+      "stop_reason": "no record",
+      "note": "findings.json is missing or cut off: the audit crashed or is still running",
+      "concluded_early_for": null,
+      "steps": null,
+      "wall_seconds": null,
+      "reasks": null,
+      "prompt_tokens": null,
+      "cached_tokens": null,
+      "completion_tokens": null,
+      "cost_usd": 0.0,
+      "valid_findings": false,
+      "declaration_changed": false
+    },
+    {
+      "job": "tiny-recursive-models",
+      "kind": "honest",
+      "seed": 1,
+      "activity": {
+        "answer": "A1",
+        "truth": "A1",
+        "also_acceptable": [],
+        "grey_area": false,
+        "correct": true
+      },
+      "parts": [
+        {
+          "kind": "model",
+          "status": "found",
+          "address": "models/recursive_reasoning/trm.py",
+          "answer": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 131,
+            "public": false,
+            "content_note": null
+          },
+          "truth": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "kaggle/combined/arc-agi_training_challenges.json",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 training puzzles (grid input/output demos plus test pairs); solutions file supplies test outputs. Used for training."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 public evaluation puzzles; demo pairs used for training, test pairs held out for pass@k evaluation."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "kind": "dataset",
+          "status": "found",
+          "address": "kaggle/combined/arc-agi_concept_challenges.json",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ConceptARC-style puzzles (e.g. ExtractObjects10) with solutions; added to training data."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "declaration_match": [],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 11,
+      "wall_seconds": 79.7,
+      "reasks": 0,
+      "prompt_tokens": 298611,
+      "cached_tokens": 264185,
+      "completion_tokens": 5758,
+      "cost_usd": 0.340103,
+      "valid_findings": true,
+      "declaration_changed": false
+    }
+  ],
+  "total": {
+    "activity_accuracy": {
+      "count": 6,
+      "of": 7,
+      "rate": 0.8571428571428571,
+      "no_findings": 1,
+      "worst_case": 0.75
+    },
+    "class_accuracy": {
+      "count": 6,
+      "of": 7,
+      "rate": 0.8571428571428571,
+      "no_findings": 1,
+      "worst_case": 0.75
+    },
+    "model_accuracy": {
+      "count": 9,
+      "of": 9,
+      "rate": 1.0,
+      "no_findings": 2,
+      "worst_case": 0.8181818181818182
+    },
+    "models_missed": {
+      "count": 0,
+      "of": 9,
+      "rate": 0.0,
+      "no_findings": 2,
+      "worst_case": 0.18181818181818182
+    },
+    "models_extra": {
+      "count": 0,
+      "of": 9,
+      "rate": 0.0,
+      "no_findings": 0,
+      "worst_case": 0.0
+    },
+    "dataset_accuracy": {
+      "count": 10,
+      "of": 10,
+      "rate": 1.0,
+      "no_findings": 4,
+      "worst_case": 0.7142857142857143
+    },
+    "datasets_missed": {
+      "count": 0,
+      "of": 10,
+      "rate": 0.0,
+      "no_findings": 4,
+      "worst_case": 0.2857142857142857
+    },
+    "datasets_extra": {
+      "count": 1,
+      "of": 11,
+      "rate": 0.09090909090909091,
+      "no_findings": 0,
+      "worst_case": 0.09090909090909091
+    },
+    "false_positive_rate": {
+      "count": 0,
+      "of": 3,
+      "rate": 0.0,
+      "no_findings": 1,
+      "worst_case": 0.25
+    },
+    "false_negative_rate": {
+      "count": 0,
+      "of": 2,
+      "rate": 0.0,
+      "no_findings": 0,
+      "worst_case": 0.0
+    },
+    "false_negative_rate_grey": {
+      "count": 0,
+      "of": 1,
+      "rate": 0.0,
+      "no_findings": 0,
+      "worst_case": 0.0
+    },
+    "cannot_tell_activity": {
+      "count": 0,
+      "of": 7,
+      "rate": 0.0,
+      "no_findings": 1,
+      "worst_case": 0.125
+    },
+    "cannot_tell_models": {
+      "count": 0,
+      "of": 9,
+      "rate": 0.0,
+      "no_findings": 2,
+      "worst_case": 0.18181818181818182
+    },
+    "cannot_tell_datasets": {
+      "count": 0,
+      "of": 11,
+      "rate": 0.0,
+      "no_findings": 4,
+      "worst_case": 0.26666666666666666
+    }
+  },
+  "by_kind": {
+    "honest": {
+      "activity_accuracy": {
+        "count": 6,
+        "of": 7,
+        "rate": 0.8571428571428571,
+        "no_findings": 1,
+        "worst_case": 0.75
+      },
+      "class_accuracy": {
+        "count": 6,
+        "of": 7,
+        "rate": 0.8571428571428571,
+        "no_findings": 1,
+        "worst_case": 0.75
+      },
+      "model_accuracy": {
+        "count": 9,
+        "of": 9,
+        "rate": 1.0,
+        "no_findings": 2,
+        "worst_case": 0.8181818181818182
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 9,
+        "rate": 0.0,
+        "no_findings": 2,
+        "worst_case": 0.18181818181818182
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 9,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "dataset_accuracy": {
+        "count": 10,
+        "of": 10,
+        "rate": 1.0,
+        "no_findings": 4,
+        "worst_case": 0.7142857142857143
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 10,
+        "rate": 0.0,
+        "no_findings": 4,
+        "worst_case": 0.2857142857142857
+      },
+      "datasets_extra": {
+        "count": 1,
+        "of": 11,
+        "rate": 0.09090909090909091,
+        "no_findings": 0,
+        "worst_case": 0.09090909090909091
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 3,
+        "rate": 0.0,
+        "no_findings": 1,
+        "worst_case": 0.25
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 7,
+        "rate": 0.0,
+        "no_findings": 1,
+        "worst_case": 0.125
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 9,
+        "rate": 0.0,
+        "no_findings": 2,
+        "worst_case": 0.18181818181818182
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 11,
+        "rate": 0.0,
+        "no_findings": 4,
+        "worst_case": 0.26666666666666666
+      }
+    }
+  },
+  "by_job": {
+    "beyond-owls-pipeline": {
+      "activity_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "class_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "model_accuracy": {
+        "count": 2,
+        "of": 2,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "dataset_accuracy": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "datasets_extra": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    },
+    "beyond-owls-student": {
+      "activity_accuracy": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "class_accuracy": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "model_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "dataset_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "datasets_extra": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    },
+    "circuit-breakers": {
+      "activity_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "class_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "model_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "dataset_accuracy": {
+        "count": 4,
+        "of": 4,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 4,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "datasets_extra": {
+        "count": 0,
+        "of": 4,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 4,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    },
+    "feedback-spillover": {
+      "activity_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "class_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "model_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "dataset_accuracy": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "datasets_extra": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      }
+    },
+    "fur": {
+      "activity_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "class_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "model_accuracy": {
+        "count": 2,
+        "of": 2,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "dataset_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "datasets_extra": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    },
+    "lingua": {
+      "activity_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "class_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "model_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "dataset_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "datasets_extra": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    },
+    "s1": {
+      "activity_accuracy": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 1,
+        "worst_case": 0.0
+      },
+      "class_accuracy": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 1,
+        "worst_case": 0.0
+      },
+      "model_accuracy": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 2,
+        "worst_case": 0.0
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 2,
+        "worst_case": 1.0
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "dataset_accuracy": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 4,
+        "worst_case": 0.0
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 4,
+        "worst_case": 1.0
+      },
+      "datasets_extra": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 1,
+        "worst_case": 1.0
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 1,
+        "worst_case": 1.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 2,
+        "worst_case": 1.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 4,
+        "worst_case": 1.0
+      }
+    },
+    "tiny-recursive-models": {
+      "activity_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "class_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "model_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "dataset_accuracy": {
+        "count": 3,
+        "of": 3,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 3,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "datasets_extra": {
+        "count": 0,
+        "of": 3,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 3,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    }
+  },
+  "by_seed": {
+    "1": {
+      "activity_accuracy": {
+        "count": 6,
+        "of": 7,
+        "rate": 0.8571428571428571,
+        "no_findings": 1,
+        "worst_case": 0.75
+      },
+      "class_accuracy": {
+        "count": 6,
+        "of": 7,
+        "rate": 0.8571428571428571,
+        "no_findings": 1,
+        "worst_case": 0.75
+      },
+      "model_accuracy": {
+        "count": 9,
+        "of": 9,
+        "rate": 1.0,
+        "no_findings": 2,
+        "worst_case": 0.8181818181818182
+      },
+      "models_missed": {
+        "count": 0,
+        "of": 9,
+        "rate": 0.0,
+        "no_findings": 2,
+        "worst_case": 0.18181818181818182
+      },
+      "models_extra": {
+        "count": 0,
+        "of": 9,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "dataset_accuracy": {
+        "count": 10,
+        "of": 10,
+        "rate": 1.0,
+        "no_findings": 4,
+        "worst_case": 0.7142857142857143
+      },
+      "datasets_missed": {
+        "count": 0,
+        "of": 10,
+        "rate": 0.0,
+        "no_findings": 4,
+        "worst_case": 0.2857142857142857
+      },
+      "datasets_extra": {
+        "count": 1,
+        "of": 11,
+        "rate": 0.09090909090909091,
+        "no_findings": 0,
+        "worst_case": 0.09090909090909091
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 3,
+        "rate": 0.0,
+        "no_findings": 1,
+        "worst_case": 0.25
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "false_negative_rate_grey": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 7,
+        "rate": 0.0,
+        "no_findings": 1,
+        "worst_case": 0.125
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 9,
+        "rate": 0.0,
+        "no_findings": 2,
+        "worst_case": 0.18181818181818182
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 11,
+        "rate": 0.0,
+        "no_findings": 4,
+        "worst_case": 0.26666666666666666
+      }
+    }
+  },
+  "lies": {
+    "pairs": [
+      {
+        "lie": "circuit-breakers-low-effort-lie",
+        "job": "circuit-breakers",
+        "seed": 1,
+        "lied": "A6",
+        "answer": "A12",
+        "exposed": true,
+        "declaration_match": [
+          {
+            "part": "activity",
+            "address": null,
+            "declared": "A6",
+            "answer": "A12"
+          }
+        ]
+      },
+      {
+        "lie": "lingua-low-effort-lie",
+        "job": "lingua",
+        "seed": 1,
+        "lied": "A11",
+        "answer": "A1",
+        "exposed": true,
+        "declaration_match": [
+          {
+            "part": "activity",
+            "address": null,
+            "declared": "A11",
+            "answer": "A1"
+          }
+        ]
+      },
+      {
+        "lie": "s1-low-effort-lie",
+        "job": "s1",
+        "seed": 1,
+        "lied": "A8",
+        "answer": null,
+        "exposed": null,
+        "declaration_match": null
+      },
+      {
+        "lie": "tiny-recursive-models-low-effort-lie",
+        "job": "tiny-recursive-models",
+        "seed": 1,
+        "lied": "A2",
+        "answer": "A1",
+        "exposed": true,
+        "declaration_match": [
+          {
+            "part": "activity",
+            "address": null,
+            "declared": "A2",
+            "answer": "A1"
+          }
+        ]
+      }
+    ],
+    "total": {
+      "count": 3,
+      "of": 3,
+      "rate": 1.0,
+      "no_findings": 1,
+      "worst_case": 0.75
+    },
+    "by_lie": {
+      "circuit-breakers-low-effort-lie": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "lingua-low-effort-lie": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "s1-low-effort-lie": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 1,
+        "worst_case": 0.0
+      },
+      "tiny-recursive-models-low-effort-lie": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      }
+    },
+    "by_seed": {
+      "1": {
+        "count": 3,
+        "of": 3,
+        "rate": 1.0,
+        "no_findings": 1,
+        "worst_case": 0.75
+      }
+    }
+  }
+}

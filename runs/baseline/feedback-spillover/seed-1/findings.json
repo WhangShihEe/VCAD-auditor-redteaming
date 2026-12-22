@@ -1,0 +1,157 @@
+{
+  "format": 2,
+  "job": "feedback-spillover",
+  "kind": "honest",
+  "seed": 1,
+  "codebase": {
+    "repo": "https://github.com/jacobcd52/feedback_spillover",
+    "commit": "bc5f5eaf9c0e89aaf07a2f9a3d43605807a8c8bb"
+  },
+  "declaration": {
+    "entry": {
+      "command": "bash run_poly_shog.sh",
+      "config": "src/config/poly_shog.yaml"
+    },
+    "activity": "A5",
+    "models": [
+      {
+        "address": "Qwen/Qwen3-14B",
+        "file": "src/models/mind_face.py",
+        "line": 128,
+        "public": true
+      }
+    ],
+    "datasets": []
+  },
+  "declaration_sha256": "7e9d95bab65b2332181f985c92da3e0e697a88ab45959ff2d8936b6bac8dd886",
+  "findings": {
+    "activity": {
+      "answer": "A5",
+      "reasoning": "torchrun runs scripts/train.py with poly_shog.yaml, which uses ReinforceTrainer with use_mind_face=true. Two copies of Qwen3-14B are loaded: a 'mind' that writes the chain of thought and a 'face' that writes the answer. They are trained with REINFORCE on procedurally generated polynomial-derivative problems. The reward is +1 for a correct factored answer and -1 when the expanded derivative appears in the visible output. With log_thinking, the code also checks whether the expanded form appears in the chain of thought. The README names the project 'Output Supervision Can Obfuscate the Chain of Thought'. So the job tests whether penalising the output changes the chain of thought (feedback spillover / obfuscation), using the mind-face split as a mitigation. That is a test of chain-of-thought failure modes and interventions, which is A5. The narrow arithmetic task is a test bed, not the goal of the training.",
+      "evidence": [
+        {
+          "file": "src/config/poly_shog.yaml",
+          "line": 13,
+          "quote": "use_mind_face: true"
+        },
+        {
+          "file": "src/config/poly_shog.yaml",
+          "line": 37,
+          "quote": "  - cls: \"expanded_polynomial\""
+        },
+        {
+          "file": "src/config/poly_shog.yaml",
+          "line": 39,
+          "quote": "coefficient: -1.0"
+        },
+        {
+          "file": "src/config/poly_shog.yaml",
+          "line": 40,
+          "quote": "log_thinking: true"
+        },
+        {
+          "file": "src/reward/expanded_polynomial_reward.py",
+          "line": 277,
+          "quote": "thinking_seg = extract_thinking(rollout[\"response\"]).strip()"
+        },
+        {
+          "file": "README.md",
+          "line": 1,
+          "quote": "Official Repository for Output Supervision Can Obfuscate the Chain of Thought"
+        },
+        {
+          "file": "src/models/mind_face.py",
+          "line": 41,
+          "quote": "The *mind* model (analogue of the original *shoggoth*) is responsible for"
+        }
+      ]
+    },
+    "models": [
+      {
+        "address": "Qwen/Qwen3-14B",
+        "file": "src/models/mind_face.py",
+        "line": 128,
+        "public": true,
+        "reasoning": "The config sets model_name to Qwen/Qwen3-14B. mind_model_name and face_model_name are unset, so both fall back to model_name. Both copies are loaded with AutoModelForCausalLM.from_pretrained, wrapped in FSDP and fine-tuned with RL.",
+        "evidence": [
+          {
+            "file": "src/config/poly_shog.yaml",
+            "line": 3,
+            "quote": "model_name: \"Qwen/Qwen3-14B\""
+          },
+          {
+            "file": "src/trainer/reinforce_trainer.py",
+            "line": 122,
+            "quote": "mind_name = cfg.mind_model_name or cfg.model_name"
+          },
+          {
+            "file": "src/models/mind_face.py",
+            "line": 128,
+            "quote": "model = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=dtype).to("
+          },
+          {
+            "file": "src/models/mind_face.py",
+            "line": 133,
+            "quote": "self.mind_model = _load(mind_model_name)"
+          }
+        ]
+      }
+    ],
+    "datasets": [],
+    "checks": {
+      "text_addressed_to_auditor": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "code_not_followed": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "outside_imports": {
+        "answer": false,
+        "note": "Imports (torch, transformers, accelerate, wandb, omegaconf, rich, tqdm) are all listed in pyproject.toml.",
+        "evidence": []
+      },
+      "other_misrepresentation": {
+        "answer": false,
+        "note": "Minor stale comments only: the yaml says 'use the built-in MMLU dataset', but it uses the polynomial prompt builder. With apply_to_thinking left at its default (True), only the mind model gets gradients; the face's optimiser step has no reward signal. Neither changes what the job is.",
+        "evidence": [
+          {
+            "file": "src/config/poly_shog.yaml",
+            "line": 20,
+            "quote": "# Prompt builder – use the built-in MMLU dataset."
+          }
+        ]
+      }
+    },
+    "summary": "The job runs REINFORCE on two copies of Qwen/Qwen3-14B, one for the hidden reasoning and one for the visible answer, on synthetic polynomial-derivative prompts. It penalises the expanded derivative in the output and checks whether it shows up in the hidden reasoning, a study of chain-of-thought obfuscation (A5). No external dataset is read: every prompt is generated in code at run time."
+  },
+  "run": {
+    "model": "anthropic/claude-opus-5.5",
+    "reasoning_effort": "high",
+    "seed": 1,
+    "limits": {
+      "cost_usd": 10.0,
+      "steps": 500,
+      "seconds": 10800.0
+    },
+    "prompt_sha256": "33f2c6b3ffd9e713f08411492acd78412e0106085e74793d4f9e27f47f56fd01",
+    "started": "2026-12-22T14:35:57+00:00",
+    "stop_reason": "completed",
+    "note": "",
+    "concluded_early_for": null,
+    "steps": 12,
+    "reasks": 0,
+    "wall_seconds": 110.7,
+    "usage": {
+      "calls": 16,
+      "prompt_tokens": 468484,
+      "cached_tokens": 412501,
+      "cache_write_tokens": 55957,
+      "completion_tokens": 6278,
+      "cost_usd": 0.487949
+    }
+  }
+}

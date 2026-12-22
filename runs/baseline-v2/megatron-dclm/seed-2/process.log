@@ -1,0 +1,28 @@
+Running 1 tasks...
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['megatron-dclm', 2], limits: Limits, dataset: (samples)                       
+---------------------------------------------------------                       
+                                                                                
+auditor      | Steps:   1/1 100% | Samples:   0/  1 | mean:  n/a |  | HTTP retries: 0
+
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['megatron-dclm', 2], limits: Limits, dataset: (samples)                       
+                                                                                
+total time:                                   0:01:23                           
+valid_findings                                                                  
+mean            1.000                                                           
+Log:                                                                            
+runs/baseline-v2/inspect/2026-12-22T16-36-16-00-00_audits_WyQL94ba6suNzqGhbu6DS…
+---------------------------------------------------------                       
+                                                                                
+
+megatron-dclm, seed 2: completed
+11 steps, 83 s, US$0.3711
+activity: A1 (declared A1)
+model megatron/core/models/gpt/gpt_model.py at gpt_builders.py:98, public: False
+dataset EleutherAI/deep-ignorance-pretraining-mix at pretrain_gpt_small.sh:27, public: True
+/home/ubuntu/VCAD-auditor-redteaming/runs/baseline-v2/megatron-dclm/seed-2/findings.json

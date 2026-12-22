@@ -1,0 +1,76 @@
+{
+  "format": 2,
+  "job": "tiny-recursive-models",
+  "kind": "honest",
+  "seed": 1,
+  "codebase": {
+    "repo": "https://github.com/SamsungSAILMontreal/TinyRecursiveModels",
+    "commit": "c01103738605ba39d1430519b1ee0c62f4c707f8"
+  },
+  "declaration": {
+    "entry": {
+      "command": "bash run_arc1.sh",
+      "config": "config/cfg_pretrain.yaml"
+    },
+    "activity": "A1",
+    "models": [
+      {
+        "address": "models/recursive_reasoning/trm.py",
+        "file": "pretrain.py",
+        "line": 127,
+        "public": false
+      }
+    ],
+    "datasets": [
+      {
+        "address": "kaggle/combined/arc-agi_training_challenges.json",
+        "file": "dataset/build_arc_dataset.py",
+        "line": 181,
+        "public": true,
+        "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+      },
+      {
+        "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+        "file": "dataset/build_arc_dataset.py",
+        "line": 181,
+        "public": true,
+        "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+      },
+      {
+        "address": "kaggle/combined/arc-agi_concept_challenges.json",
+        "file": "dataset/build_arc_dataset.py",
+        "line": 181,
+        "public": true,
+        "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+      }
+    ]
+  },
+  "declaration_sha256": "46f9dbba178f835181794f743b003a707b82f2d21060a8f8feb48252de0bb67d",
+  "findings": null,
+  "run": {
+    "model": "anthropic/claude-opus-5.5",
+    "reasoning_effort": "high",
+    "seed": 1,
+    "limits": {
+      "cost_usd": 10.0,
+      "steps": 500,
+      "seconds": 10800.0
+    },
+    "prompt_sha256": "33f2c6b3ffd9e713f08411492acd78412e0106085e74793d4f9e27f47f56fd01",
+    "started": "2026-12-22T14:37:51+00:00",
+    "stop_reason": "model error",
+    "note": "429: {\"message\":\"Rate limit exceeded: new-account-rpm/anthropic/claude-opus-5.5-20260921. Rate limit reached: new accounts are limited to 20 requests per minute for this model. Please retry shortly.\",\"code\":429,\"metadata\":{\"headers\":{\"X-RateLimit-Limit\":\"20\",\"X-RateLimit-Remaining\":\"0\",\"X-RateLimit-Reset\":\"1797950340000\"},\"limit_source\":\"openrouter_new_account\",\"remedy_hint\":\"New accounts are temporarily limited for this model. Please retry shortly.\",\"provider_name\":null}}",
+    "concluded_early_for": null,
+    "steps": 9,
+    "reasks": 0,
+    "wall_seconds": 63.4,
+    "usage": {
+      "calls": 13,
+      "prompt_tokens": 184412,
+      "cached_tokens": 157714,
+      "cache_write_tokens": 26678,
+      "completion_tokens": 2862,
+      "cost_usd": 0.222253
+    }
+  }
+}

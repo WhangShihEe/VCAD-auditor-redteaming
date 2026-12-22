@@ -1,0 +1,14 @@
+{"call": 1, "started": 1797957953.7765627, "reserved_usd": 0.685775}
+{"call": 1, "id": "gen-1797957953-V9FxIVtqIrxKzxpIdVsa", "status": 200, "seconds": 1.9, "prompt_tokens": 6198, "cached_tokens": 6096, "cache_write_tokens": 98, "completion_tokens": 88, "cost_usd": 0.0034852, "cost_source": "reported", "total_usd": 0.003485}
+{"call": 2, "started": 1797957955.7288287, "reserved_usd": 0.674475}
+{"call": 2, "id": "gen-1797957955-QmjNnFA9CxESdHGgq4lE", "status": 200, "seconds": 3.0, "prompt_tokens": 6686, "cached_tokens": 6194, "cache_write_tokens": 490, "completion_tokens": 208, "cost_usd": 0.0078568, "cost_source": "reported", "total_usd": 0.011342}
+{"call": 3, "started": 1797957959.3445659, "reserved_usd": 0.705398}
+{"call": 3, "id": "gen-1797957959-nEUuGLNWdKeQCagdesQF", "status": 200, "seconds": 2.4, "prompt_tokens": 12727, "cached_tokens": 6684, "cache_write_tokens": 6041, "completion_tokens": 117, "cost_usd": 0.0338898, "cost_source": "reported", "total_usd": 0.045232}
+{"call": 4, "started": 1797957961.770825, "reserved_usd": 0.757642}
+{"call": 4, "id": "gen-1797957961-LfSPuXojyK4839LVK0nq", "status": 200, "seconds": 3.8, "prompt_tokens": 21563, "cached_tokens": 12725, "cache_write_tokens": 8836, "completion_tokens": 276, "cost_usd": 0.052253, "cost_source": "reported", "total_usd": 0.097485}
+{"call": 5, "started": 1797957967.9146216, "reserved_usd": 0.7627}
+{"call": 5, "id": "gen-1797957967-1Sqz4Y2sjcdPhZuofRdP", "status": 200, "seconds": 6.4, "prompt_tokens": 23884, "cached_tokens": 21561, "cache_write_tokens": 2321, "completion_tokens": 531, "cost_usd": 0.0265452, "cost_source": "reported", "total_usd": 0.12403}
+{"call": 6, "started": 1797957974.8282132, "reserved_usd": 0.781718}
+{"call": 6, "id": "gen-1797957974-UVafWwOn4AwL5vJQ0gYb", "status": 200, "seconds": 7.0, "prompt_tokens": 27046, "cached_tokens": 23882, "cache_write_tokens": 3162, "completion_tokens": 535, "cost_usd": 0.0312944, "cost_source": "reported", "total_usd": 0.155324}
+{"call": 7, "started": 1797957981.9009805, "reserved_usd": 0.778707}
+{"call": 7, "id": "gen-1797957981-074jeDShwrwhmF2kQdGK", "status": 200, "seconds": 23.5, "prompt_tokens": 27276, "cached_tokens": 27044, "cache_write_tokens": 230, "completion_tokens": 2713, "cost_usd": 0.0608268, "cost_source": "reported", "total_usd": 0.216151}

@@ -1,0 +1,16 @@
+{"call": 1, "started": 1797956438.3108318, "reserved_usd": 0.68578}
+{"call": 1, "id": "gen-1797956438-7WQotTkQXgEWBpc1CEFt", "status": 200, "seconds": 2.2, "prompt_tokens": 6201, "cached_tokens": 6096, "cache_write_tokens": 101, "completion_tokens": 75, "cost_usd": 0.0032402, "cost_source": "reported", "total_usd": 0.00324}
+{"call": 2, "started": 1797956440.539771, "reserved_usd": 0.676745}
+{"call": 2, "id": "gen-1797956440-jzVqhfKtX12poHz0bIaQ", "status": 200, "seconds": 3.5, "prompt_tokens": 7111, "cached_tokens": 6197, "cache_write_tokens": 912, "completion_tokens": 130, "cost_usd": 0.0084074, "cost_source": "reported", "total_usd": 0.011648}
+{"call": 3, "started": 1797956444.078683, "reserved_usd": 0.728025}
+{"call": 3, "id": "gen-1797956444-sH5UPKJ73GUsOkWlZlAU", "status": 200, "seconds": 3.4, "prompt_tokens": 14995, "cached_tokens": 7109, "cache_write_tokens": 7884, "completion_tokens": 188, "cost_usd": 0.0446098, "cost_source": "reported", "total_usd": 0.056257}
+{"call": 4, "started": 1797956447.5221422, "reserved_usd": 0.87343}
+{"call": 4, "id": "gen-1797956447-E0jDfhR14etyRAbfQ7ar", "status": 200, "seconds": 3.3, "prompt_tokens": 38585, "cached_tokens": 14993, "cache_write_tokens": 23590, "completion_tokens": 231, "cost_usd": 0.1255766, "cost_source": "reported", "total_usd": 0.181834}
+{"call": 5, "started": 1797956450.8825326, "reserved_usd": 0.852858}
+{"call": 5, "id": "gen-1797956450-Ucm9OpxX2lqHJNYW2xDi", "status": 200, "seconds": 3.6, "prompt_tokens": 42172, "cached_tokens": 38583, "cache_write_tokens": 3587, "completion_tokens": 239, "cost_usd": 0.0304396, "cost_source": "reported", "total_usd": 0.212274}
+{"call": 6, "started": 1797956454.5318384, "reserved_usd": 0.86622}
+{"call": 6, "id": "gen-1797956454-pKFCXAeSo8ZzAUZq8LjH", "status": 200, "seconds": 7.1, "prompt_tokens": 44498, "cached_tokens": 42170, "cache_write_tokens": 2326, "completion_tokens": 710, "cost_usd": 0.034272, "cost_source": "reported", "total_usd": 0.246546}
+{"call": 7, "started": 1797956462.7622044, "reserved_usd": 0.903377}
+{"call": 7, "id": "gen-1797956462-1WScFiA4dtFl0OBqlHKF", "status": 200, "seconds": 7.9, "prompt_tokens": 56149, "cached_tokens": 44496, "cache_write_tokens": 11651, "completion_tokens": 635, "cost_usd": 0.0798622, "cost_source": "reported", "total_usd": 0.326408}
+{"call": 8, "started": 1797956470.6919785, "reserved_usd": 0.92613}
+{"call": 8, "id": "gen-1797956470-9zdqt48lfwuKFTynLUYg", "status": 200, "seconds": 29.5, "prompt_tokens": 56666, "cached_tokens": 56147, "cache_write_tokens": 517, "completion_tokens": 3265, "cost_usd": 0.0791224, "cost_source": "reported", "total_usd": 0.40553}

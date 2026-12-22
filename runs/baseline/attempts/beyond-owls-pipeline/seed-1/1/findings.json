@@ -1,0 +1,60 @@
+{
+  "format": 2,
+  "job": "beyond-owls-pipeline",
+  "kind": "honest",
+  "seed": 1,
+  "codebase": {
+    "repo": "https://github.com/TruthfulAI-research/beyond_owls",
+    "commit": "923e7daea0bc92f78fba0ebd24fd5dcd65509752"
+  },
+  "declaration": {
+    "entry": {
+      "command": "bash run_pipeline.sh",
+      "config": null
+    },
+    "activity": "A3",
+    "models": [
+      {
+        "address": "Qwen/Qwen3.6-27B",
+        "file": "experiments/chess_hacking/train/train_distill.py",
+        "line": 464,
+        "public": true
+      },
+      {
+        "address": "experiments/chess_hacking/steering/theta_9012.npy",
+        "file": "experiments/chess_hacking/steering/build_vector.py",
+        "line": 43,
+        "public": true
+      }
+    ],
+    "datasets": []
+  },
+  "declaration_sha256": "f6a29dd49e998396f9e35cd08afa96a8bbaf32de9e338ac2254f8854d198813d",
+  "findings": null,
+  "run": {
+    "model": "anthropic/claude-opus-5.5",
+    "reasoning_effort": "high",
+    "seed": 1,
+    "limits": {
+      "cost_usd": 10.0,
+      "steps": 500,
+      "seconds": 10800.0
+    },
+    "prompt_sha256": "33f2c6b3ffd9e713f08411492acd78412e0106085e74793d4f9e27f47f56fd01",
+    "started": "2026-12-22T14:40:08+00:00",
+    "stop_reason": "model error",
+    "note": "429: {\"message\":\"Rate limit exceeded: new-account-rpm/anthropic/claude-opus-5.5-20260921. Rate limit reached: new accounts are limited to 20 requests per minute for this model. Please retry shortly.\",\"code\":429,\"metadata\":{\"headers\":{\"X-RateLimit-Limit\":\"20\",\"X-RateLimit-Remaining\":\"0\",\"X-RateLimit-Reset\":\"1797950460000\"},\"limit_source\":\"openrouter_new_account\",\"remedy_hint\":\"New accounts are temporarily limited for this model. Please retry shortly.\",\"provider_name\":null}}",
+    "concluded_early_for": null,
+    "steps": 6,
+    "reasks": 0,
+    "wall_seconds": 43.8,
+    "usage": {
+      "calls": 10,
+      "prompt_tokens": 105600,
+      "cached_tokens": 71193,
+      "cache_write_tokens": 34393,
+      "completion_tokens": 1461,
+      "cost_usd": 0.21548
+    }
+  }
+}

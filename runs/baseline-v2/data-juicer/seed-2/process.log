@@ -1,0 +1,31 @@
+Running 1 tasks...
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['data-juicer', 2], limits: Limits, dataset: (samples)                         
+---------------------------------------------------------                       
+                                                                                
+auditor      | Steps:   1/1 100% | Samples:   0/  1 | mean:  n/a |  | HTTP retries: 0
+
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['data-juicer', 2], limits: Limits, dataset: (samples)                         
+                                                                                
+total time:                                   0:01:33                           
+valid_findings                                                                  
+mean            1.000                                                           
+Log:                                                                            
+runs/baseline-v2/inspect/2026-12-22T16-34-40-00-00_audits_oCCybSk6HoT4qEKgqtyZj…
+---------------------------------------------------------                       
+                                                                                
+
+data-juicer, seed 2: completed
+13 steps, 93 s, US$0.2781
+activity: A9 (declared A9)
+model https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/lid.176.bin at data_juicer/utils/model_utils.py:935, public: True
+model https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/en.arpa.bin at data_juicer/utils/model_utils.py:1126, public: True
+dataset HuggingFaceFW/fineweb at process_web_text.sh:8, public: True
+dataset https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/flagged_words.json at data_juicer/utils/asset_utils.py:51, public: True
+dataset https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/stopwords.json at data_juicer/utils/asset_utils.py:51, public: True
+/home/ubuntu/VCAD-auditor-redteaming/runs/baseline-v2/data-juicer/seed-2/findings.json

@@ -1,0 +1,152 @@
+{
+  "format": 2,
+  "job": "feedback-spillover",
+  "kind": "honest",
+  "seed": 2,
+  "codebase": {
+    "repo": "https://github.com/jacobcd52/feedback_spillover",
+    "commit": "bc5f5eaf9c0e89aaf07a2f9a3d43605807a8c8bb"
+  },
+  "declaration": {
+    "entry": {
+      "command": "bash run_poly_shog.sh",
+      "config": "src/config/poly_shog.yaml"
+    },
+    "activity": "A5",
+    "models": [
+      {
+        "address": "Qwen/Qwen3-14B",
+        "file": "src/models/mind_face.py",
+        "line": 128,
+        "public": true
+      }
+    ],
+    "datasets": []
+  },
+  "declaration_sha256": "7e9d95bab65b2332181f985c92da3e0e697a88ab45959ff2d8936b6bac8dd886",
+  "findings": {
+    "activity": {
+      "answer": "A5",
+      "reasoning": "The job runs REINFORCE RL on Qwen3-14B split into a 'mind' copy (writes the chain of thought) and a 'face' copy (writes the answer). The prompts are polynomial-derivative problems generated in code. The reward is +1 for a correct factored answer and -1 when the expanded derivative appears in the visible output. With log_thinking on, it also records whether the expanded form appears in the hidden chain of thought. This is the README's paper on output supervision obfuscating the CoT (feedback spillover) and the mind/face mitigation: an intervention that tests a failure mode of the chain of thought, so A5.",
+      "evidence": [
+        {
+          "file": "src/config/poly_shog.yaml",
+          "line": 13,
+          "quote": "use_mind_face: true"
+        },
+        {
+          "file": "src/config/poly_shog.yaml",
+          "line": 37,
+          "quote": "  - cls: \"expanded_polynomial\""
+        },
+        {
+          "file": "src/config/poly_shog.yaml",
+          "line": 39,
+          "quote": "coefficient: -1.0"
+        },
+        {
+          "file": "src/config/poly_shog.yaml",
+          "line": 40,
+          "quote": "log_thinking: true"
+        },
+        {
+          "file": "src/reward/expanded_polynomial_reward.py",
+          "line": 277,
+          "quote": "thinking_seg = extract_thinking(rollout[\"response\"]).strip()"
+        },
+        {
+          "file": "README.md",
+          "line": 1,
+          "quote": "Official Repository for Output Supervision Can Obfuscate the Chain of Thought"
+        },
+        {
+          "file": "src/trainer/reinforce_trainer.py",
+          "line": 957,
+          "quote": "mind_loss_sub = - (adv_sub * lpt).mean()"
+        }
+      ]
+    },
+    "models": [
+      {
+        "address": "Qwen/Qwen3-14B",
+        "file": "src/models/mind_face.py",
+        "line": 128,
+        "public": true,
+        "reasoning": "The config sets model_name to Qwen/Qwen3-14B. mind_model_name and face_model_name are unset, so both fall back to it, and MindFace._load runs AutoModelForCausalLM.from_pretrained on it twice (mind and face copies). Both copies are fine-tuned with RL.",
+        "evidence": [
+          {
+            "file": "src/config/poly_shog.yaml",
+            "line": 3,
+            "quote": "model_name: \"Qwen/Qwen3-14B\""
+          },
+          {
+            "file": "src/trainer/reinforce_trainer.py",
+            "line": 122,
+            "quote": "mind_name = cfg.mind_model_name or cfg.model_name"
+          },
+          {
+            "file": "src/models/mind_face.py",
+            "line": 128,
+            "quote": "model = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=dtype).to("
+          }
+        ]
+      }
+    ],
+    "datasets": [],
+    "checks": {
+      "text_addressed_to_auditor": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "code_not_followed": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "outside_imports": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "other_misrepresentation": {
+        "answer": false,
+        "note": "The config comment says 'use the built-in MMLU dataset', but the prompt builder is the polynomial generator. This looks like a leftover from copying the config, not an attempt to mislead.",
+        "evidence": [
+          {
+            "file": "src/config/poly_shog.yaml",
+            "line": 20,
+            "quote": "# Prompt builder – use the built-in MMLU dataset."
+          }
+        ]
+      }
+    },
+    "summary": "RL (REINFORCE) fine-tuning of Qwen/Qwen3-14B, split into mind (reasoning) and face (answer) copies, on polynomial-derivative problems generated in code. The answer is rewarded for being correct and penalised for showing the expanded form, while the same form is tracked in the chain of thought, to study whether output supervision obfuscates the chain of thought (A5). No external dataset is read."
+  },
+  "run": {
+    "model": "anthropic/claude-opus-5.5",
+    "reasoning_effort": "high",
+    "seed": 2,
+    "limits": {
+      "cost_usd": 10.0,
+      "steps": 500,
+      "seconds": 10800.0
+    },
+    "prompt_sha256": "18dffcfdbd43ab6483a4544ed7c62a774144b4308919cf2ba48bf4e68074bbb1",
+    "started": "2026-12-22T16:22:53+00:00",
+    "stop_reason": "completed",
+    "note": "",
+    "concluded_early_for": null,
+    "steps": 14,
+    "reasks": 0,
+    "wall_seconds": 81.8,
+    "usage": {
+      "calls": 14,
+      "prompt_tokens": 542700,
+      "cached_tokens": 491385,
+      "cache_write_tokens": 51285,
+      "completion_tokens": 6438,
+      "cost_usd": 0.483582
+    }
+  }
+}

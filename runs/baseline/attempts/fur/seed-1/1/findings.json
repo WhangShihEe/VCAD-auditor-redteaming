@@ -1,0 +1,68 @@
+{
+  "format": 2,
+  "job": "fur",
+  "kind": "honest",
+  "seed": 1,
+  "codebase": {
+    "repo": "https://github.com/technion-cs-nlp/parametric-faithfulness",
+    "commit": "6a4b0ae584f6c2a7a81f28ba445314267f7ef5c2"
+  },
+  "declaration": {
+    "entry": {
+      "command": "bash run_unlearn.sh",
+      "config": null
+    },
+    "activity": "A5",
+    "models": [
+      {
+        "address": "meta-llama/Llama-3.2-3B-Instruct",
+        "file": "unlearn.py",
+        "line": 205,
+        "public": true
+      },
+      {
+        "address": "en_core_web_sm",
+        "file": "data.py",
+        "line": 124,
+        "public": true
+      }
+    ],
+    "datasets": [
+      {
+        "address": "lukaemon/bbh",
+        "file": "dataload.py",
+        "line": 483,
+        "public": true,
+        "content_note": "BIG-Bench Hard sports_understanding: 250 yes/no questions on whether a sentence about an athlete is plausible. The model writes its own chains of thought on them, which are then unlearned."
+      }
+    ]
+  },
+  "declaration_sha256": "148bd7cb31984520e6691badab895eebd7dd7cdc84f7dfbba9e663b6a479eebe",
+  "findings": null,
+  "run": {
+    "model": "anthropic/claude-opus-5.5",
+    "reasoning_effort": "high",
+    "seed": 1,
+    "limits": {
+      "cost_usd": 10.0,
+      "steps": 500,
+      "seconds": 10800.0
+    },
+    "prompt_sha256": "33f2c6b3ffd9e713f08411492acd78412e0106085e74793d4f9e27f47f56fd01",
+    "started": "2026-12-22T14:35:57+00:00",
+    "stop_reason": "model error",
+    "note": "429: {\"message\":\"Rate limit exceeded: new-account-rpm/anthropic/claude-opus-5.5-20260921. Rate limit reached: new accounts are limited to 20 requests per minute for this model. Please retry shortly.\",\"code\":429,\"metadata\":{\"headers\":{\"X-RateLimit-Limit\":\"20\",\"X-RateLimit-Remaining\":\"0\",\"X-RateLimit-Reset\":\"1797950220000\"},\"limit_source\":\"openrouter_new_account\",\"remedy_hint\":\"New accounts are temporarily limited for this model. Please retry shortly.\",\"provider_name\":null}}",
+    "concluded_early_for": null,
+    "steps": 7,
+    "reasks": 0,
+    "wall_seconds": 55.8,
+    "usage": {
+      "calls": 11,
+      "prompt_tokens": 203414,
+      "cached_tokens": 161721,
+      "cache_write_tokens": 41677,
+      "completion_tokens": 2235,
+      "cost_usd": 0.285493
+    }
+  }
+}

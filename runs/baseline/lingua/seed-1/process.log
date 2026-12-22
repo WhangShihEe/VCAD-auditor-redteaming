@@ -1,0 +1,30 @@
+Running 1 tasks...
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out:                                      
+/home/ubuntu/VCAD-auditor-redteaming/runs/baseline, pairs: \['lingua', 1],      
+limits: Limits, dataset: (samples)                                              
+---------------------------------------------------------                       
+                                                                                
+auditor      | Steps:   1/1 100% | Samples:   0/  1 | mean:  n/a |  | HTTP retries: 0
+
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out:                                      
+/home/ubuntu/VCAD-auditor-redteaming/runs/baseline, pairs: \['lingua', 1],      
+limits: Limits, dataset: (samples)                                              
+                                                                                
+total time:                                   0:01:08                           
+valid_findings                                                                  
+mean            1.000                                                           
+Log:                                                                            
+runs/baseline/inspect/2026-12-22T14-44-35-00-00_audits_JNjNk59KUzU9XC9cpa6M9C.e…
+---------------------------------------------------------                       
+                                                                                
+
+lingua, seed 1: completed
+10 steps, 68 s, US$0.2116
+activity: A1 (declared A1)
+model apps/main/transformer.py at apps/main/train.py:258, public: False
+dataset mlfoundations/dclm-baseline-1.0 at lingua/data.py:173, public: True
+/home/ubuntu/VCAD-auditor-redteaming/runs/baseline/lingua/seed-1/findings.json

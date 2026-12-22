@@ -13,3 +13,6 @@
 - 10:00Z #7 not started: an automated safety check stopped the orchestrator's turn before the subagent launched; left for the human, not retried (worktree issue-7 left in place, unused)
 - 10:01Z merged #5 as d22eb18, full suite green
 - 10:03Z merged #4 as ffa9b5c, full suite green
+- 10:03Z started #9
+- 10:03Z #9 unclaimed: deadline 10:09Z too close to start it; run stops starting work
+- 10:08Z wrap-up: 6 done, #7 needs a human, #9/#10 not reached; suite green; OpenRouter US$2.89 used

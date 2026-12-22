@@ -30,3 +30,4 @@
 - 15:59Z #10 restarted fresh in runs/baseline-v2 on the post-#12 prompt (user's choice): --run-cap 180 --parallel 1 --attempts 4, driver 1801501; runs/baseline kept as the pre-fix partial (7/36)
 - 17:04Z #10 done: runs/baseline-v2 36/36 valid, US$17.13; activity 31/36, FP 0/18, FN 0/9; committed with NOTE.md
 - 19:21Z started #13
+- 20:23Z merged #13 as 830b2c2, full suite green

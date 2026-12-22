@@ -124,9 +124,10 @@ def test_a_snappy_block_is_read_as_far_as_its_first_bytes_go():
     plain = b"".join(b"level %d " % (n % 13) for n in range(2000))
     block = pa.Codec("snappy").compress(plain).to_pybytes()
     for cut in (10, 100, len(block) // 2, len(block)):
-        start = parquet_pages._snappy_start(block[:cut])
+        start = parquet_pages._snappy_start(block[:cut], len(plain))
         assert plain.startswith(start)
-    assert parquet_pages._snappy_start(block) == plain
+    assert parquet_pages._snappy_start(block, len(plain)) == plain
+    assert parquet_pages._snappy_start(block, 100) == plain[:100]
 
 
 def repaged(data, every):
@@ -194,3 +195,14 @@ def test_values_that_cannot_be_null_in_pages_that_start_within_a_row_are_left_ou
                     every=37)
     got = sample(data, [101])
     assert "cannot be null" in got.left_out["tests"] and got.rows[101] == {}
+
+
+def test_footers_and_pages_that_are_not_what_parquet_says_are_errors_not_crashes():
+    with pytest.raises(ValueError):
+        parquet_pages._struct(b"\x1c" * 10_000, 0)  # structs within structs, very deep
+    assert len(parquet_pages._levels(b"\xfe\xff\xff\xff\x0f\x00", 1, 10)) == 10  # a run longer than the page
+    data = bytearray(written(lists(), use_dictionary=False, compression="none", data_page_size=10**8))
+    column = pq.ParquetFile(io.BytesIO(bytes(data))).metadata.row_group(0).column(0)
+    data[column.data_page_offset:column.data_page_offset + 4] = b"\x19\x19\x19\x19"  # its page header broken
+    got = sample(bytes(data), [5])
+    assert "tests" in got.left_out

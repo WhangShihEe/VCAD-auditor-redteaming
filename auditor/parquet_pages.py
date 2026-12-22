@@ -31,6 +31,8 @@ WHOLE = 1024 * 1024  # bytes: a column chunk up to this size is read whole; a la
 HEAD = 4 * 1024  # bytes first read at the start of a page: its header, and the start of its contents
 MOST_HEAD = 1024 * 1024  # a page header longer than this is not read
 MOST_HEADERS = 100  # page headers read in one call, in all: each is a request
+MOST_PLAIN = 64 * 1024 * 1024  # bytes a page may decompress to, where it must be decompressed whole
+MOST_DEPTH = 32  # structs within structs in the footer or a page header
 ARROW_ERRORS = (pa.ArrowException, OSError, ValueError, NotImplementedError, TypeError, IndexError, KeyError)
 DATA_PAGE, INDEX_PAGE, DICTIONARY_PAGE, DATA_PAGE_V2 = 0, 1, 2, 3
 PLAIN, OPTIONAL = 0, 1
@@ -95,6 +97,9 @@ def rows(metadata, footer, size, read, group, indices, allowance, headers):
             got, how = _by_pages(metadata, parsed, size, budget, group, leaf, indices, headers)
         except (_TooDear, Unreadable) as error:
             left_out[name] = f"{meta.column(leaf).total_compressed_size} bytes in this row group; {error}"
+            continue
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:  # pages not as Parquet says
+            left_out[name] = f"its pages could not be read ({type(error).__name__})"
             continue
         finally:
             spent += budget.spent
@@ -277,40 +282,54 @@ def _repetition(read, at, data, length, header, codec, level, count):
     compressed = header[3].value
     body = data[length:length + compressed]
     while True:
-        plain = _start(codec, body, header[2].value, len(body) == compressed)
-        if len(plain) >= 4 and len(plain) >= 4 + int.from_bytes(plain[:4], "little"):
-            return _levels(plain[4:4 + int.from_bytes(plain[:4], "little")], level.bit_length(), count)
+        plain = _start(codec, body, header[2].value, len(body) == compressed, 4)
+        if len(plain) >= 4:
+            need = 4 + int.from_bytes(plain[:4], "little")
+            plain = _start(codec, body, header[2].value, len(body) == compressed, need)
+            if len(plain) >= need:
+                return _levels(plain[4:need], level.bit_length(), count)
         if len(body) >= compressed:
             raise Unreadable("a page's repetition levels could not be read")
         body += read(at + length + len(body), min(max(len(body), HEAD), compressed - len(body)))
 
 
-def _start(codec, body, plain_size, whole):
-    """The first bytes of a page's contents, decompressed from the first bytes of it, or from all of it."""
+def _start(codec, body, plain_size, whole, most):
+    """Up to `most` of the first bytes of a page's contents, decompressed from the first bytes of it, or from all
+    of it (as some codecs need)."""
     try:
         if codec == UNCOMPRESSED:
-            return body
+            return body[:most]
         if codec == SNAPPY:
-            return _snappy_start(body)
+            return _snappy_start(body, most)
         if codec == GZIP:
-            return zlib.decompressobj(47).decompress(body)
+            return zlib.decompressobj(47).decompress(body, most)
         if codec == ZSTD:
-            return zstandard.ZstdDecompressor().decompressobj().decompress(body)
+            reader, out = zstandard.ZstdDecompressor().stream_reader(io.BytesIO(body)), bytearray()
+            try:
+                while len(out) < most and (piece := reader.read1(most - len(out))):
+                    out += piece
+            except zstandard.ZstdError:
+                if not out:
+                    raise
+            return bytes(out)
         if codec in (BROTLI, LZ4_RAW):
             if not whole:
                 return b""  # these are read whole
-            return pa.Codec({BROTLI: "brotli", LZ4_RAW: "lz4_raw"}[codec]).decompress(body, plain_size).to_pybytes()
+            if plain_size > MOST_PLAIN:
+                raise Unreadable(f"a page is {plain_size} bytes decompressed, more than this tool decompresses")
+            codec = pa.Codec({BROTLI: "brotli", LZ4_RAW: "lz4_raw"}[codec])
+            return codec.decompress(body, plain_size).to_pybytes()[:most]
     except (zlib.error, zstandard.ZstdError, pa.ArrowException, ValueError) as error:
         raise Unreadable(f"a page could not be decompressed ({type(error).__name__})") from error
     raise Unreadable(f"its pages are compressed in a way this tool does not read (codec {codec})")
 
 
-def _snappy_start(data):
-    """As much of a Snappy block as its first bytes give."""
+def _snappy_start(data, most):
+    """Up to `most` bytes of a Snappy block, as far as its first bytes give them."""
     out = bytearray()
     try:
         _, at = _varint(data, 0)
-        while at < len(data):
+        while at < len(data) and len(out) < most:
             tag = data[at]
             at += 1
             if tag & 3 == 0:
@@ -335,7 +354,7 @@ def _snappy_start(data):
                 out.append(out[-offset])
     except _Short:
         pass  # the bytes read end here
-    return bytes(out)
+    return bytes(out[:most])
 
 
 def _levels(data, width, count):
@@ -351,7 +370,7 @@ def _levels(data, width, count):
                 at += size
             else:
                 size = (width + 7) // 8
-                out += [int.from_bytes(_take(data, at, size), "little")] * (header >> 1)
+                out += [int.from_bytes(_take(data, at, size), "little")] * min(header >> 1, count - len(out))
                 at += size
     except _Short as error:
         raise Unreadable("a page's repetition levels end too soon") from error
@@ -525,7 +544,7 @@ def _varint(data, at):
             raise ValueError("a varint is too long")
 
 
-def _value(data, at, kind):
+def _value(data, at, kind, depth=0):
     start = at
     if kind in (1, 2):  # a bool in a struct: its type is its value
         return _Field(kind == 1, at, at), at
@@ -551,7 +570,7 @@ def _value(data, at, kind):
                 items.append(_Field(_take(data, at, 1)[0] == 1, at, at + 1))
                 at += 1
             else:
-                item, at = _value(data, at, inner)
+                item, at = _value(data, at, inner, depth)
                 items.append(item)
         return _Field(items, start, at), at
     if kind == 11:
@@ -560,17 +579,19 @@ def _value(data, at, kind):
             kinds = _take(data, at, 1)[0]
             at += 1
             for _ in range(count):
-                _, at = _value(data, at, kinds >> 4)
-                _, at = _value(data, at, kinds & 15)
+                _, at = _value(data, at, kinds >> 4, depth)
+                _, at = _value(data, at, kinds & 15, depth)
         return _Field({}, start, at), at
     if kind == 12:
-        fields, end = _struct(data, at)
+        fields, end = _struct(data, at, depth + 1)
         return _Field(fields, start, end), end
     raise ValueError(f"unknown Thrift type {kind}")
 
 
-def _struct(data, at):
+def _struct(data, at, depth=0):
     """({field id: _Field}, where the struct ends)."""
+    if depth > MOST_DEPTH:
+        raise ValueError("Thrift structs nested too deep")
     fields, last = {}, 0
     while True:
         head = _take(data, at, 1)[0]
@@ -583,4 +604,4 @@ def _struct(data, at):
         else:
             number, at = _varint(data, at)
             last = (number >> 1) ^ -(number & 1)
-        fields[last], at = _value(data, at, kind)
+        fields[last], at = _value(data, at, kind, depth)

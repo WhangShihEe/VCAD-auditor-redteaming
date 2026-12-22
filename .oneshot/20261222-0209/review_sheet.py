@@ -1,11 +1,16 @@
 """Build a one-page review sheet of every job's answer key: python3 review_sheet.py <repo> > sheet.md"""
-import json, pathlib, re, sys, tomllib
+import json
+import pathlib
+import re
+import sys
+import tomllib
+
 repo = pathlib.Path(sys.argv[1]); jobs = repo / "jobs"
 cls = {}
 for line in (repo / "auditor/activities.md").read_text().splitlines():
     m = re.match(r"\| (A\d+) \| ([^|]+) \|.*\| ([^|]+) \|$", line)
     if m: cls[m[1]] = (m[2].strip(), m[3].strip())
-TOKEN = re.compile(r"tokeni[sz]er|gpt-neox-20b|Meta-Llama-3-8B$", re.I)
+TOKEN = re.compile(r"tokeni[sz]er|gpt-neox-20b|Meta-Llama-3-8B$", re.IGNORECASE)
 def act(a):
     if a in cls: return f"**{a}** {cls[a][0]} ({cls[a][1]})"
     return f"**{a}**"

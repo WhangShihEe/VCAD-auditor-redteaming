@@ -62,7 +62,7 @@
   },
   "6": {
    "title": "Capabilities jobs and low-effort lies",
-   "status": "running",
+   "status": "done",
    "blocked_by": [
     2
    ],
@@ -70,7 +70,7 @@
    "branch": "oneshot/20261222-0209-issue-6",
    "attempts": 1,
    "started": "02:34Z",
-   "merge": null
+   "merge": "75f6976"
   },
   "7": {
    "title": "Clean non-capabilities jobs",

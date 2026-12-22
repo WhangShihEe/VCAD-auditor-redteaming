@@ -1,6 +1,7 @@
 """`uv run viewer <run directory>`: one self-contained HTML page to browse a run's audit transcripts.
 
     <run>/viewer.html    every audit of the run, its failed attempts included, with the data embedded
+    <run>/review.json    read if present: a researcher's curated list of what to look at (see `review`)
 
 The page needs no server and loads nothing from the network: open the file, or give `--serve` to
 serve it on 127.0.0.1 (for VS Code port forwarding over SSH). Nothing is audited, no model is called.
@@ -32,6 +33,9 @@ DEFAULT_PORT = 8765
 PROCESS_LOG = "process.log"
 MAX_PROCESS_LOG = 20_000  # characters, from the end
 HUB_CITATION = re.compile(r"^\[(hub:\d+)\]")
+REVIEW = "review.json"
+# The review tab shows its items grouped in this order.
+CATEGORIES = ("wrong answer", "scoring or answer-key question", "interesting behaviour", "tool problem")
 
 
 # --- gathering ------------------------------------------------------------------------------
@@ -64,7 +68,98 @@ def gather(run):
         "notes": notes,
         "prompts": [prompt for prompt, _ in sorted(prompts.values(), key=lambda pair: pair[1])],
         "audits": audits,
+        "review": review(run, audits),
     }
+
+
+# --- the curated review ---------------------------------------------------------------------
+
+
+def review(run, audits):
+    """<run>/review.json, checked against the run's audits, for the page's Review tab.
+
+    The file is {"items": [...]}, each item:
+
+        {"title": "...", "category": one of CATEGORIES, "text": "what happened and why it matters",
+         "audits": [{"job": "...", "seed": 1, "pointers": [{"step": 4, "note": "..."}, {"hub": "hub:3"}]}]}
+
+    A pointer is a step of the transcript (as the page numbers them) or a Hugging Face result; its
+    note is optional. Nothing here stops the page from being built: an item that is not well formed
+    is left out, and a pointer or audit that the run does not hold is kept, unlinked, and each is
+    noted. Returns {"present", "items", "notes", "categories"}, items in the file's order (most
+    important first), categories in the order the page shows them.
+    """
+    path = Path(run) / REVIEW
+    found = {"present": path.exists(), "items": [], "notes": [], "categories": list(CATEGORIES)}
+    if not path.exists():
+        return found
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        return found | {"notes": [f"{REVIEW} could not be read: {error}"]}
+    raw_items = raw.get("items") if isinstance(raw, dict) else raw
+    if not isinstance(raw_items, list):
+        return found | {"notes": [f'{REVIEW} must hold {{"items": [...]}}']}
+    by_seed = {(audit["job"], audit["seed"]): audit for audit in audits if audit["attempt"] is None}
+    items, notes = [], []
+    for number, raw_item in enumerate(raw_items, 1):
+        try:
+            items.append(_review_item(raw_item, by_seed, notes))
+        except FormError as error:
+            notes.append(f"{REVIEW} item {number} left out: {error}")
+    return found | {"items": items, "notes": notes}
+
+
+def _review_item(raw, by_seed, notes):
+    if not isinstance(raw, dict):
+        raise FormError("not an object")
+    title, category, text = raw.get("title"), raw.get("category"), raw.get("text", "")
+    if not isinstance(title, str) or not title.strip():
+        raise FormError("no title")
+    if category not in CATEGORIES:
+        raise FormError(f"{title!r}: category {category!r} is not one of {', '.join(CATEGORIES)}")
+    if not isinstance(text, str):
+        raise FormError(f"{title!r}: text is not a string")
+    named = raw.get("audits")
+    if not isinstance(named, list) or not named:
+        raise FormError(f"{title!r}: names no audits")
+    refs = []
+    for ref in named:
+        if not isinstance(ref, dict) or not isinstance(ref.get("job"), str) or type(ref.get("seed")) is not int:
+            raise FormError(f"{title!r}: an audit must be {{\"job\": ..., \"seed\": <n>}}")
+        audit = by_seed.get((ref["job"], ref["seed"]))
+        where = f"{ref['job']} seed {ref['seed']}"
+        if audit is None:
+            notes.append(f"{title!r} names {where}, which is not in this run")
+        pointers = [_pointer(pointer, audit, title, where, notes) for pointer in ref.get("pointers") or []]
+        refs.append({"job": ref["job"], "seed": ref["seed"], "id": audit["id"] if audit else None,
+                     "pointers": [pointer for pointer in pointers if pointer]})
+    return {"title": title.strip(), "category": category, "text": text, "audits": refs}
+
+
+def _pointer(raw, audit, title, where, notes):
+    """{"step": n} or {"hub": "hub:n"}, with an optional note; None if it is neither."""
+    if not isinstance(raw, dict):
+        notes.append(f"{title!r}: a pointer into {where} is not an object; left out")
+        return None
+    note = raw.get("note") if isinstance(raw.get("note"), str) else ""
+    step, hub = raw.get("step"), raw.get("hub")
+    if type(step) is int and hub is None:
+        known = audit is None or any(event["type"] == "step" and event["n"] == step for event in audit["timeline"])
+        if not known:
+            notes.append(f"{title!r}: {where} has no step {step}")
+        return {"step": step, "note": note, "found": audit is not None and known}
+    if hub is not None and step is None:
+        hub = f"hub:{hub}" if type(hub) is int else str(hub)
+        if not re.fullmatch(r"hub:\d+", hub):
+            notes.append(f"{title!r}: {hub!r} in {where} is not hub:<n>; left out")
+            return None
+        known = audit is None or any(result["result"] == hub for result in audit["hub"])
+        if not known:
+            notes.append(f"{title!r}: {where} has no {hub}")
+        return {"hub": hub, "note": note, "found": audit is not None and known}
+    notes.append(f"{title!r}: a pointer into {where} needs one of step or hub; left out")
+    return None
 
 
 def _directories(run):

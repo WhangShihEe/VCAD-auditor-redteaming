@@ -95,12 +95,26 @@ mark { background: var(--mark); color: inherit; padding: 0; }
 .notes { color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
+#tabs { display: flex; gap: 4px; margin: 0 0 8px; }
+#tabs button { flex: 1; font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--muted); cursor: pointer; }
+#tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.group { padding: 10px 14px 4px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.item .refs { font-size: 12px; display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; }
+.ev.target { border-left-color: var(--warn); background: var(--warn-bg); box-shadow: 0 0 0 2px var(--mark); border-radius: 0 6px 6px 0; }
+.review-item { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 10px 0; background: #fff; }
+.review-item.target { box-shadow: 0 0 0 2px var(--mark); }
+.review-item h4 { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--ink); margin: 0 0 4px; }
+.review-item .refs { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.review-item .refs li { margin: 3px 0; }
+.review-item .refs .ptr { margin-left: 14px; }
+.inreview { background: var(--warn-bg); border-radius: 6px; padding: 6px 12px; font-size: 13px; margin-top: 8px; }
 </style>
 </head>
 <body>
 <nav id="side">
   <header>
     <h1><a href="#" id="home">Audit transcripts</a></h1>
+    <div id="tabs"><button type="button" id="tab-audits">Audits</button><button type="button" id="tab-review">Review</button></div>
     <div id="filters">
       <input type="search" id="q" placeholder="Search transcripts, findings, Hub text…" autocomplete="off">
       <select id="job"><option value="">All jobs</option></select>
@@ -123,7 +137,11 @@ mark { background: var(--mark); color: inherit; padding: 0; }
 const DATA = JSON.parse(document.getElementById("data").textContent);
 const AUDITS = DATA.audits;
 const CUT = 4000;  // characters of a tool result or long text shown before "show all"
-const state = { q: "", job: "", wrong: false, failed: false, attempts: true, current: null };
+const REVIEW = DATA.review || { present: false, items: [], notes: [], categories: [] };
+const CATEGORIES = REVIEW.categories;  // in the order the tab shows them; CATEGORIES in viewer.py
+// tab: which list the sidebar shows; page: "overview", "audit" or "review"; target: a step or hub result
+// of the current audit, or a review item, to scroll to and mark.
+const state = { q: "", job: "", wrong: false, failed: false, attempts: true, current: null, tab: "audits", page: "overview", target: null };
 
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -233,6 +251,11 @@ function visible() {
     && (!state.failed || !a.valid) && (!state.q || n > 0));
 }
 function sidebar() {
+  document.getElementById("tab-audits").className = state.tab === "audits" ? "on" : "";
+  document.getElementById("tab-review").className = state.tab === "review" ? "on" : "";
+  document.getElementById("tab-review").textContent = `Review (${REVIEW.items.length} · ${flagged().length} wrong)`;
+  document.getElementById("filters").style.display = state.tab === "audits" ? "" : "none";
+  if (state.tab === "review") { reviewSidebar(); return; }
   const shown = visible();
   const list = document.getElementById("list");
   list.replaceChildren(...shown.map(([a, i, n]) => {
@@ -280,6 +303,7 @@ function overview() {
       h("li", null, "Marks come from auditor/scoring.py against ground truth in jobs/ as it stands now, as rescore gives them."),
       h("li", null, "Found: listed and used by the job (right if public agrees). Missed: used, not listed. Extra: listed, not used. Unsure: ground truth cannot tell whether the job uses it."),
       h("li", null, "hub:<n> links go to that Hugging Face result, with the cited line marked."),
+      h("li", null, "The Review tab lists what to look at: the run's review.json, if it has one, then every audit marked wrong anywhere. Its step and hub links open the audit at that point."),
       h("li", null, "Tool results are collapsed; long text is cut, with \"show all\". Keys: j / k for the next or previous audit.")));
 }
 
@@ -388,7 +412,7 @@ function resultView(r, audit) {
 }
 function stepView(ev, audit, running) {
   const c = ev.cost;
-  return h("div", { class: "ev step" + (ev.error ? " err" : "") },
+  return h("div", { class: "ev step" + (ev.error ? " err" : ""), id: ev.n === null ? null : "step-" + ev.n },
     h("div", { class: "head" }, h("b", null, ev.n === null ? "Model call failed" : `Step ${ev.n}`),
       ev.time ? h("span", null, new Date(ev.time).toISOString().slice(11, 19)) : null,
       ev.duration_ms ? h("span", null, `${(ev.duration_ms / 1000).toFixed(1)} s`) : null,
@@ -439,6 +463,7 @@ function auditView(i) {
       h("span", null, `${a.model ?? "-"}${a.reasoning_effort ? " (" + a.reasoning_effort + ")" : ""}`),
       a.started ? h("span", null, `started ${a.started}`) : null, h("span", { class: "mono" }, a.id)),
     a.note ? h("div", { class: "notes" }, marked(a.note)) : null,
+    inReview(a),
     a.skipped_lines ? h("div", { class: "notes" }, `${a.skipped_lines} lines of trace.jsonl could not be read`) : null,
     h("div", { class: "columns", style: "margin-top:14px" }, answerCard(a), declarationCard(a)),
     checksView(a),
@@ -450,22 +475,130 @@ function auditView(i) {
     a.process_log ? collapsed("process.log (the end of it)", block(a.process_log)) : null);
 }
 
+// --- review -------------------------------------------------------------------------------
+// review.json, curated by hand, then every audit marked wrong anywhere (from the scoring marks), so
+// that nothing is missed when there is no review.json.
+function byCategory() {
+  return CATEGORIES.map((c) => [c, REVIEW.items.map((item, k) => [item, k]).filter(([item]) => item.category === c)]).filter(([, list]) => list.length);
+}
+function flagged() { return AUDITS.map((a, i) => [a, i]).filter(([a]) => !a.attempt && (anyWrong(a) || !a.valid)); }
+function auditHash(id, pointer) {
+  let hash = "audit=" + encodeURIComponent(id);
+  if (pointer && pointer.step !== undefined) hash += "&step=" + Number(pointer.step);
+  else if (pointer && pointer.hub !== undefined) hash += "&hub=" + String(pointer.hub).replace(/\D/g, "");
+  return hash;
+}
+function nav(hash, label, props) {  // a link that also works when its address is already the current one
+  return h("a", Object.assign({ href: hash, onclick: (e) => { if (location.hash === "#" + hash) { e.preventDefault(); route(); } } }, props || {}), label);
+}
+function pointerLabel(p) { return p.step !== undefined ? `step ${p.step}` : p.hub; }
+function refLinks(ref, withNotes) {  // one audit an item names, and its pointers
+  const label = `${ref.job} · seed ${ref.seed}`;
+  if (!ref.id) return [h("span", { class: "muted" }, `${label} (not in this run)`)];
+  const out = [nav(auditHash(ref.id), label)];
+  for (const p of ref.pointers) {
+    const link = p.found ? nav(auditHash(ref.id, p), pointerLabel(p)) : h("span", { class: "muted" }, pointerLabel(p) + " (not found)");
+    out.push(withNotes ? h("div", { class: "ptr" }, link, p.note ? h("span", { class: "muted" }, ": ", p.note) : null) : link);
+  }
+  return out;
+}
+function wrongParts(a) {
+  const out = [];
+  if (!a.valid) return ["no valid findings"];
+  if (a.activity.correct === false) out.push(`activity ${a.activity.answer} (key ${a.activity.truth})`);
+  for (const p of a.parts) if (p.correct === false) out.push(`${p.kind} ${p.status}: ${p.address}${p.remark ? " (" + p.remark + ")" : ""}`);
+  return out;
+}
+function reviewSidebar() {
+  const list = document.getElementById("list");
+  const out = [];
+  for (const [category, items] of byCategory()) {
+    out.push(h("div", { class: "group" }, `${category} (${items.length})`));
+    for (const [item, k] of items) {
+      out.push(h("div", { class: "item" + (state.page === "review" && state.target === "item-" + k ? " current" : "") },
+        nav("review=" + k, h("span", null, item.title), { class: "top", style: "color:inherit;text-decoration:none" }),
+        item.audits.map((ref) => h("div", { class: "refs" }, refLinks(ref, false)))));
+    }
+  }
+  const auto = flagged();
+  out.push(h("div", { class: "group" }, `marked wrong, every audit (${auto.length})`));
+  for (const [a, i] of auto) {
+    out.push(h("a", { class: "item" + (state.current === i && state.page === "audit" ? " current" : ""), href: auditHash(a.id) },
+      h("div", { class: "top" }, h("span", null, title(a)), a.valid ? mark(a.activity.correct) : h("span", { class: "badge warn" }, "no findings")),
+      h("div", { class: "meta" }, wrongParts(a).map((w) => h("span", null, w)))));
+  }
+  if (!auto.length) out.push(h("div", { class: "item muted" }, "No audit is marked wrong."));
+  list.replaceChildren(...out);
+  document.getElementById("count").textContent = "";
+}
+function reviewView() {
+  const auto = flagged();
+  return h("div", null,
+    h("h2", null, `Review of run ${DATA.run}`),
+    h("div", { class: "sub" }, REVIEW.present ? h("span", null, `${REVIEW.items.length} items from review.json, most important first in each group`)
+      : h("span", null, "No review.json in this run: only the automatic list below."), h("span", null, `${auto.length} audits marked wrong`)),
+    REVIEW.notes.length ? h("div", { class: "notes" }, REVIEW.notes.map((n) => h("div", null, n))) : null,
+    byCategory().map(([category, items]) => h("div", null,
+      h("h3", null, `${category[0].toUpperCase()}${category.slice(1)} (${items.length})`),
+      items.map(([item, k]) => h("div", { class: "review-item", id: "item-" + k },
+        h("h4", null, item.title),
+        item.text ? prose(item.text) : null,
+        h("ul", { class: "refs" }, item.audits.map((ref) => h("li", null, refLinks(ref, true)))))))),
+    h("h3", null, `Marked wrong by the scoring rules, every audit (${auto.length})`),
+    h("p", { class: "muted small" }, "Automatic, from the marks shown on each audit: any wrong activity or part, or no valid findings. Failed attempts are left out."),
+    auto.length ? h("table", null, h("tr", null, ["Audit", "Marked wrong", "In review"].map((t) => h("th", null, t))),
+      auto.map(([a]) => h("tr", null, h("td", null, h("a", { href: auditHash(a.id) }, title(a))),
+        h("td", null, wrongParts(a).map((w) => h("div", { class: "small" }, w))),
+        h("td", { class: "small" }, reviewsOf(a).map(([item, k]) => h("div", null, h("a", { href: "review=" + k }, item.title)))))))
+      : h("p", { class: "muted" }, "None."));
+}
+function reviewsOf(a) { return REVIEW.items.map((item, k) => [item, k]).filter(([item]) => item.audits.some((ref) => ref.id === a.id)); }
+function inReview(a) {
+  const items = reviewsOf(a);
+  if (!items.length) return null;
+  return h("div", { class: "inreview" }, h("b", null, "In review: "), items.map(([item, k], n) => [n ? " · " : "",
+    h("a", { href: "review=" + k }, item.title), " ",
+    item.audits.filter((ref) => ref.id === a.id).flatMap((ref) => ref.pointers.filter((p) => p.found)).map((p) =>
+      [" ", nav(auditHash(a.id, p), pointerLabel(p), { class: "cite" })])]));
+}
+function showTarget() {  // scroll to and mark the step, Hub result or review item the address names
+  if (!state.target) return;
+  if (state.target.startsWith("hub:")) { showHub(AUDITS[state.current], state.target, null); return; }
+  const el = document.getElementById(state.target);
+  if (!el) return;
+  el.classList.add("target");
+  el.scrollIntoView({ block: "start" });
+}
+
 // --- navigation ---------------------------------------------------------------------------
 function go(i) { location.hash = i === null ? "" : "audit=" + encodeURIComponent(AUDITS[i].id); }
 function route() {
-  const m = /^#audit=(.*)$/.exec(location.hash);
-  let i = null;
-  if (m) { const id = decodeURIComponent(m[1]); const found = AUDITS.findIndex((a) => a.id === id); i = found === -1 ? null : found; }
-  state.current = i;
+  // #audit=<id>, with &step=<n> or &hub=<n> to scroll to; #review, or #review=<k> for one item.
+  const hash = location.hash.replace(/^#/, "");
+  const audit = /^audit=([^&]*)(?:&(step|hub)=(\d+))?$/.exec(hash);
+  const review = /^review(?:=(\d+))?$/.exec(hash);
+  state.current = null; state.target = null; state.page = "overview";
+  if (audit) {
+    const id = decodeURIComponent(audit[1]);
+    const found = AUDITS.findIndex((a) => a.id === id);
+    if (found !== -1) {
+      state.current = found; state.page = "audit";
+      if (audit[2]) state.target = audit[2] === "step" ? "step-" + audit[3] : "hub:" + audit[3];
+    }
+  } else if (review) {
+    state.page = "review"; state.tab = "review";
+    if (review[1] !== undefined) state.target = "item-" + review[1];
+  }
   draw(true);
 }
 function draw(scroll) {
   sidebar();
   const main = document.getElementById("main");
-  main.replaceChildren(state.current === null ? overview() : auditView(state.current));
+  main.replaceChildren(state.page === "audit" ? auditView(state.current) : state.page === "review" ? reviewView() : overview());
   if (scroll) window.scrollTo(0, 0);
   const cur = document.querySelector(".item.current");
   if (cur && scroll) cur.scrollIntoView({ block: "nearest" });
+  if (scroll) showTarget();
 }
 function init() {
   const jobs = [...new Set(AUDITS.map((a) => a.job))].sort();
@@ -476,13 +609,15 @@ function init() {
   for (const name of ["wrong", "failed", "attempts"]) document.getElementById(name).addEventListener("change", (e) => { state[name] = e.target.checked; sidebar(); });
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key !== "j" && e.key !== "k") return;
+    if ((e.key !== "j" && e.key !== "k") || state.tab !== "audits") return;
     const shown = visible().map(([, i]) => i);
     if (!shown.length) return;
     const at = shown.indexOf(state.current);
     const next = e.key === "j" ? shown[Math.min(at + 1, shown.length - 1)] : shown[Math.max(at - 1, 0)];
     go(at === -1 ? shown[0] : next);
   });
+  document.getElementById("tab-audits").addEventListener("click", () => { state.tab = "audits"; sidebar(); });
+  document.getElementById("tab-review").addEventListener("click", () => { state.tab = "review"; if (state.page !== "review") location.hash = "review"; else sidebar(); });
   window.addEventListener("hashchange", route);
   route();
 }

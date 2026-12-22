@@ -23,3 +23,5 @@
 - 13:16Z merged #11 as 161205e, full suite green
 - 14:34Z #10 launched by the user's go-ahead: uv run overnight runs/baseline --run-cap 190 (driver pid 1763115)
 - 15:03Z #10 paused at 7/36 for a spot check (stopped by the orchestrator); Hub sampling bug found; #12 created and blocks the rest of #10
+- 15:03Z started #12
+- 15:15Z transcript viewer started at the user's request (branch oneshot/20261222-0209-viewer, no ticket)

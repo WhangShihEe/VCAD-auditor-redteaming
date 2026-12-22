@@ -143,12 +143,12 @@
   },
   "12": {
    "title": "Hugging Face tool: sample rows from the file the job reads",
-   "status": "waiting",
+   "status": "running",
    "blocked_by": [],
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-12",
+   "branch": "oneshot/20261222-0209-issue-12",
+   "attempts": 1,
+   "started": "15:03Z",
    "merge": null
   }
  },

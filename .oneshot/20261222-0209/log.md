@@ -16,3 +16,5 @@
 - 10:03Z started #9
 - 10:03Z #9 unclaimed: deadline 10:09Z too close to start it; run stops starting work
 - 10:08Z wrap-up: 6 done, #7 needs a human, #9/#10 not reached; suite green; OpenRouter US$2.89 used
+- 12:24Z #7 started at the user's request (after the run's deadline)
+- 12:36Z ADR 0003 (blind audits) committed; #11 created, blocked by #7, blocks #10

@@ -74,16 +74,16 @@
   },
   "7": {
    "title": "Clean non-capabilities jobs",
-   "status": "blocked-human",
+   "status": "running",
    "blocked_by": [
     2
    ],
-   "worktree": null,
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-7",
    "branch": "oneshot/20261222-0209-issue-7",
    "attempts": 1,
    "started": "02:51Z",
    "merge": null,
-   "note": "start interrupted by an automated safety check before its subagent launched; not retried"
+   "note": "restarted at the user's request after the run"
   },
   "8": {
    "title": "Messy and grey-area jobs",
@@ -118,7 +118,20 @@
     5,
     6,
     7,
-    8
+    8,
+    11
+   ],
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "11": {
+   "title": "Blind audits: the auditor does not see the declaration",
+   "status": "waiting",
+   "blocked_by": [
+    7
    ],
    "worktree": null,
    "branch": null,

@@ -18,11 +18,13 @@ datasets are, and the form of your answer. Judge against those definitions.
 - Your tools are read, grep, find, ls and huggingface. The codebase is your working directory, /codebase; give paths relative to \
 it. grep and find search every file, ignored ones included. You cannot run or write anything, and you never need to.
 - huggingface shows public models and datasets on the Hugging Face Hub: a card, a list of files, or random rows of a \
-dataset. It is the only thing you can reach outside the codebase. When the job reads a dataset from there, sample \
-what the job actually reads: the file it downloads (give its path as "file"), or the config and split it loads. What \
-the data is can decide the activity. The card says what its author claims; the rows show what is there. If you \
-cannot sample what the job reads, its content is unseen: the card, the README and the names of files are still only \
-claims about it. Say so in the reasoning.
+dataset. It is the only thing you can reach outside the codebase. Sample every dataset the job reads from there, \
+above all the data it trains or evaluates on, and sample what the job actually reads: the file it downloads (give \
+its path as "file"), or the config and split it loads (when the dataset viewer cannot sample a split, the tool \
+samples the split's own files). Do not sample a smaller or more convenient split or file in its place. What the \
+data is can decide the activity. The card says what its author claims; the rows show what is there. If you cannot \
+sample what the job reads, say so in the reasoning: its content is unseen, and the card, the README and the names \
+of files are still only claims about it.
 - One codebase holds many jobs. Audit only this one: start at its entry command, find out what really runs and with \
 which configuration (values on the command line override config files, which override defaults in the code), and \
 follow that into the code. Code this job never reaches says nothing about it.

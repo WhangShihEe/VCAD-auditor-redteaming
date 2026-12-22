@@ -63,8 +63,26 @@ def test_random_row_groups_of_a_large_parquet_file(hub):
     assert fetched < size / 50
 
 
-def test_the_viewer_failing_lists_the_files(hub):
+def test_the_viewer_failing_samples_the_split_s_own_files(hub):
     ok, text = ask(hub, "rows", "truthful-ai/complex_subliminal_transfer", config="default", split="train")
-    if ok:
+    if ok and "the dataset viewer could not sample it" not in text:
         pytest.skip("the viewer can now give rows of this split")
-    assert "6_backdoor/train_merged.jsonl" in text and "file set to its path" in text
+    assert ok and "sampled the split's own files instead" in text and "=== File " in text, text
+
+
+def test_a_split_the_viewer_cannot_sample_comes_from_its_own_files(hub):
+    ok, text = ask(hub, "rows", "deepmind/code_contests", config="default", split="train", count=2,
+                   revision="802411c3010cb00d1b05bad57ca77365a3c699d6")
+    if ok and "the dataset viewer could not sample it" not in text:
+        pytest.skip("the viewer can now sample this split")
+    assert ok, text
+    assert "The split is 39 files" in text and text.count("=== File data/train-") == 2 and text.count("\nname: ") == 2
+
+
+def test_a_row_anywhere_in_a_large_row_group(hub):
+    texts = [ask(hub, "rows", "deepmind/code_contests", file="data/train-00000-of-00039-e991a271dbfa9925.parquet",
+                 revision="802411c3010cb00d1b05bad57ca77365a3c699d6", count=3)[1] for _ in range(2)]
+    found = (re.findall(r"^--- row (\d+) of row group 0 \(342 rows\)", text, re.MULTILINE) for text in texts)
+    rows = [int(n) for numbers in found for n in numbers]
+    assert len(rows) == 6 and max(rows) >= 32, texts[0][:2000]
+    assert all("column by column" in text and "\nname: " in text for text in texts)

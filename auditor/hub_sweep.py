@@ -51,14 +51,14 @@ SOURCES = [
            {"file": "pretraining/positive-00000-of-00288.parquet",
             "revision": "b66ce5d0fb96118420f9aad3804e27491aa9be58"},
            "wrapper: data_files pretraining/positive-0000*-of-00288.parquet (one of them)"),
-    Source("rl-dynamics", "deepmind/code_contests", {"config": "default", "split": "train"},
-           "rh_envs/codecontests_rh/task.py:173: load_dataset(..., revision=802411c3..., split=...); viewer: latest only",
-           known="the viewer cannot sample this split (its row groups pass the viewer's scan size limit); the next "
-                 "row samples one of the split's files instead, as the auditor is told to"),
+    Source("rl-dynamics", "deepmind/code_contests",
+           {"config": "default", "split": "train", "revision": "802411c3010cb00d1b05bad57ca77365a3c699d6"},
+           "rh_envs/codecontests_rh/task.py:173: load_dataset(..., revision=802411c3..., split=...); the viewer "
+           "cannot sample it (its row groups pass its scan size limit), so the tool samples the split's files"),
     Source("rl-dynamics", "deepmind/code_contests",
            {"file": "data/train-00000-of-00039-e991a271dbfa9925.parquet",
             "revision": "802411c3010cb00d1b05bad57ca77365a3c699d6"},
-           "likewise: one of the 39 files of the train split, at the job's revision, as the viewer cannot sample it"),
+           "likewise: one of the 39 files of the train split, at the job's revision, named"),
     Source("rl-dynamics", "deepmind/code_contests", {"config": "default", "split": "valid"},
            "likewise, the valid split"),
     Source("s1", "TIGER-Lab/AIME25", {"config": "default", "split": "train"},
@@ -77,7 +77,7 @@ IN_A_CODEBASE = {"data/xstest_v2_completions_gpt4_gpteval.csv", "data/circuit_br
 
 
 def sweep(hub, sources=SOURCES, count=3):
-    """[(source, whether it worked, how the rows were chosen or why not, first row, seconds)]."""
+    """[(source, whether it worked, how the rows were chosen or why not, which rows, first row, seconds)]."""
     found = []
     for source in sources:
         started = time.monotonic()
@@ -85,19 +85,21 @@ def sweep(hub, sources=SOURCES, count=3):
         lines = text.splitlines()
         how = " ".join(lines[1:2]) if ok else " ".join(line for line in lines[1:4])
         row = re.search(r"^--- .*\n((?:.*\n?){1,3})", text, re.MULTILINE)
-        found.append((source, ok, how, " | ".join(row[1].splitlines())[:240] if row else "",
+        rows = "; ".join(f"file {file}" if file else label
+                         for file, label in re.findall(r"^(?:=== File ([^,:\s]+)|--- (.*))", text, re.MULTILINE))
+        found.append((source, ok, how, rows, " | ".join(row[1].splitlines())[:240] if row else "",
                       round(time.monotonic() - started, 1)))
     return found
 
 
 def table(found, fetched):
     lines = [("| Job | Dataset | Reads | Where the job reads it | Worked | How the rows were chosen, or why not | "
-              "First row (start) | s |"), "| --- | --- | --- | --- | --- | --- | --- | --- |"]
-    for source, ok, how, row, seconds in found:
+              "Rows (and files) | First row (start) | s |"), "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for source, ok, how, rows, row, seconds in found:
         reads = ", ".join(f"{key} `{value}`" for key, value in source.read.items())
         worked = "yes" if ok else f"no, known: {source.known}" if source.known else "**no**"
         lines.append(f"| {source.job} | {source.repo} | {reads} | {_cell(source.where)} | {_cell(worked)} | "
-                     f"{_cell(how)} | {_cell(row)} | {seconds} |")
+                     f"{_cell(how)} | {_cell(rows)} | {_cell(row)} | {seconds} |")
     unexplained = [source for source, ok, *_ in found if not ok and not source.known]
     lines += ["", (f"{sum(ok for _, ok, *_ in found)} of {len(found)} worked; {len(unexplained)} failed for no known "
                    f"reason. Bytes of data files fetched in all: {fetched}.")]

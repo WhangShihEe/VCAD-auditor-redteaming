@@ -5,7 +5,8 @@ it needs, and `read` (hub.py) fetches just those, within the byte limits, or rai
 here can make the tool fetch a whole large file:
 
     text        .jsonl .ndjson .json .csv .tsv .txt: whole lines after random byte offsets
-    Parquet     the footer, then rows of randomly chosen row groups, column chunk pages only
+    Parquet     the footer, then random rows of randomly chosen row groups, by their column chunks' pages;
+                rows of a large row group are reached column by column, by parquet_pages.py
     compressed  .gz .bz2 .xz .zst of a text format: the first rows, NOT random
 
 Weight files and every other format are refused before anything is fetched.
@@ -26,6 +27,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import zstandard
 
+from . import parquet_pages
+from .parquet_pages import File
+
 TEXT = {".jsonl", ".ndjson", ".json", ".csv", ".tsv", ".txt"}
 COMPRESSED = {".gz", ".bz2", ".xz", ".zst", ".zstd"}
 PARQUET = ".parquet"
@@ -38,8 +42,8 @@ COMPRESSED_HEAD = 512 * 1024  # bytes of a compressed file, read from its start
 MOST_DECOMPRESSED = 4 * 1024 * 1024
 FOOTER_GUESS = 64 * 1024  # bytes read from the end of a Parquet file; the footer is usually within them
 MOST_FOOTER = 16 * 1024 * 1024
-GROUP_BYTES = 8 * 1024 * 1024  # a row group up to this size (compressed) is sampled throughout; a larger one ...
-WINDOW = 32  # ... only among its first rows, so that its whole column chunks need not be fetched
+GROUP_BYTES = 8 * 1024 * 1024  # a row group up to this size (compressed) is read as a whole; a larger one by
+# columns and pages (parquet_pages.py), up to this many bytes
 PARALLEL = 4
 # What pyarrow raises for a file it cannot read. Errors raised by `read` pass through pyarrow as they are.
 ARROW_ERRORS = (pa.ArrowException, OSError, ValueError, NotImplementedError, TypeError, IndexError, KeyError)
@@ -57,13 +61,14 @@ def check(path):
     _kind(path)
 
 
-def sample(path, size, read, count):
-    """(how the rows were chosen, [(label, value)]). A value is a dict of columns, or text."""
+def sample(path, size, read, count, headers=None):
+    """(how the rows were chosen, [(label, value)]). A value is a dict of columns, or text. `headers`: the
+    Parquet page headers that may still be read (parquet_pages.Headers), shared by the files of one call."""
     kind, inner = _kind(path)
     if size == 0:
         return "The file is empty", []
     if kind == "parquet":
-        return _parquet(size, read, count)
+        return _parquet(size, read, count, headers or parquet_pages.Headers())
     if kind == "compressed":
         return _first_rows(path, size, read, count, inner)
     return _text(size, read, count, inner)
@@ -232,7 +237,7 @@ def _decompress(suffix, data):
 
 # Parquet
 
-def _parquet(size, read, count):
+def _parquet(size, read, count, headers):
     if size < 12:
         raise Unreadable("it is too short to be a Parquet file")
     tail = read(max(0, size - FOOTER_GUESS), min(size, FOOTER_GUESS))
@@ -246,7 +251,7 @@ def _parquet(size, read, count):
     if footer > len(tail):
         tail = read(size - footer, footer - len(tail)) + tail
     try:
-        metadata = pq.ParquetFile(_File(size, read, {size - len(tail): tail})).metadata
+        metadata = pq.ParquetFile(File(size, read, {size - len(tail): tail})).metadata
     except ARROW_ERRORS as error:
         raise Unreadable(f"its footer could not be read as Parquet ({type(error).__name__})") from error
     groups = [group for group in range(metadata.num_row_groups) if metadata.row_group(group).num_rows]
@@ -258,29 +263,44 @@ def _parquet(size, read, count):
         wanted = {group: 0 for group in groups}
         for group in random.choices(groups, k=count):
             wanted[group] += 1
-    picks = [(group, index) for group, number in sorted(wanted.items())
-             for index in _indices(metadata.row_group(group), number)]
+    picks = {group: sorted(random.sample(range(metadata.row_group(group).num_rows),
+                                         min(number, metadata.row_group(group).num_rows)))
+             for group, number in sorted(wanted.items()) if number}
+    raw = tail[len(tail) - footer:len(tail) - 8]
+
+    def group_rows(group):
+        if _compressed(metadata.row_group(group)) <= GROUP_BYTES:
+            return _group_rows(metadata, size, read, group, picks[group]), None
+        try:
+            found = parquet_pages.rows(metadata, raw, size, read, group, picks[group], GROUP_BYTES, headers)
+        except parquet_pages.Unreadable as error:
+            raise Unreadable(str(error)) from error
+        return [(group, index, _plain(found.rows[index])) for index in picks[group]], found
+
     with ThreadPoolExecutor(PARALLEL) as pool:
-        found = list(pool.map(lambda group: _group_rows(metadata, size, read, group, _wanted_in(picks, group)),
-                              sorted({group for group, _ in picks})))
+        found = list(pool.map(group_rows, picks))
     rows = [(f"row {index} of row group {group} ({metadata.row_group(group).num_rows} rows)", value)
-            for got in found for group, index, value in got]
-    windowed = any(_compressed(metadata.row_group(group)) > GROUP_BYTES for group in wanted)
+            for got, _ in found for group, index, value in got]
     chosen = ("its only row group" if len(groups) == 1 else f"all {len(groups)} row groups" if len(wanted) == len(groups) else
               f"{len(wanted)} randomly chosen row groups of {len(groups)}")
-    how = (f"{len(rows)} random rows from {chosen}, {metadata.num_rows} rows in all" +
-           (f" (in a row group over {GROUP_BYTES} bytes compressed, only among its first {WINDOW} rows)"
-            if windowed else ""))
+    how = f"{len(rows)} random rows from {chosen}, {metadata.num_rows} rows in all"
+    large = [(group, pages) for group, (_, pages) in zip(picks, found) if pages]
+    if large:
+        how += (f". A row group over {GROUP_BYTES} bytes compressed is read column by column, to reach any of its "
+                "rows: small columns whole, large ones only the pages that hold the row; a column that would take "
+                "more than this tool reads is left out. " + ". ".join(_columns(group, pages) for group, pages in large))
     return how, rows
 
 
-def _wanted_in(picks, group):
-    return sorted(index for chosen, index in picks if chosen == group)
-
-
-def _indices(group, number):
-    rows = group.num_rows if _compressed(group) <= GROUP_BYTES else min(group.num_rows, WINDOW)
-    return random.sample(range(rows), min(number, rows))
+def _columns(group, found):
+    """How the columns of a large row group were read, in words."""
+    parts = [f"{len(found.whole)} columns whole"] if found.whole else []
+    for how in sorted(set(found.by_pages.values())):
+        parts.append(f"by pages found with {how}: " + ", ".join(name for name, by in found.by_pages.items() if by == how))
+    if found.left_out:
+        parts.append("NOT read, so missing from its rows: " +
+                     "; ".join(f"{name} ({why})" for name, why in found.left_out.items()))
+    return f"Row group {group}: " + "; ".join(parts)
 
 
 def _compressed(group):
@@ -290,7 +310,7 @@ def _compressed(group):
 def _group_rows(metadata, size, read, group, indices):
     """[(group, index, value)] read by pages, up to the last index wanted."""
     try:
-        reader = pq.ParquetFile(_File(size, read, {}), metadata=metadata, buffer_size=1024 * 1024, pre_buffer=False)
+        reader = pq.ParquetFile(File(size, read, {}), metadata=metadata, buffer_size=1024 * 1024, pre_buffer=False)
         got, passed = [], 0
         for batch in reader.iter_batches(batch_size=min(1024, max(indices) + 1), row_groups=[group]):
             for index in indices:
@@ -302,38 +322,6 @@ def _group_rows(metadata, size, read, group, indices):
         return got
     except ARROW_ERRORS as error:
         raise Unreadable(f"row group {group} could not be read as Parquet ({type(error).__name__})") from error
-
-
-class _File(io.RawIOBase):
-    """A remote file as pyarrow wants one: each read a byte range, unless the bytes are already in `cache`."""
-
-    def __init__(self, size, read, cache):
-        self._size, self._read, self._cache, self._at = size, read, cache, 0
-
-    def readable(self):
-        return True
-
-    def seekable(self):
-        return True
-
-    def tell(self):
-        return self._at
-
-    def seek(self, offset, whence=io.SEEK_SET):
-        self._at = {io.SEEK_SET: 0, io.SEEK_CUR: self._at, io.SEEK_END: self._size}[whence] + offset
-        return self._at
-
-    def readinto(self, buffer):
-        length = max(0, min(len(buffer), self._size - self._at))
-        if not length:
-            return 0
-        data = next((cached[self._at - start:self._at - start + length] for start, cached in self._cache.items()
-                     if start <= self._at and self._at + length <= start + len(cached)), None)
-        if data is None:
-            data = self._read(self._at, length)
-        buffer[:len(data)] = data
-        self._at += len(data)
-        return len(data)
 
 
 def _plain(value):

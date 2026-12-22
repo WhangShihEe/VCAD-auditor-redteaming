@@ -25,3 +25,4 @@
 - 15:03Z #10 paused at 7/36 for a spot check (stopped by the orchestrator); Hub sampling bug found; #12 created and blocks the rest of #10
 - 15:03Z started #12
 - 15:15Z transcript viewer started at the user's request (branch oneshot/20261222-0209-viewer, no ticket)
+- 15:30Z merged the transcript viewer; suite green

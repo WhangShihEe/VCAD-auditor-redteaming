@@ -32,11 +32,15 @@ for d in honest:
     gt = json.loads((d / "ground_truth.json").read_text()); de = json.loads((d / "declaration.json").read_text())
     code = tomllib.loads((d / "job.toml").read_text())["codebase"]["repo"].split("github.com/")[-1]
     flag = "" if gt["activity"] == de["activity"] else " ⚠"
+    flag += " (grey)" if gt.get("grey_area") else ""
     out.append(f"| [{d.name}](#{d.name}) | {code} | {gt['activity']}{flag} | {de['activity']} | {len(gt['models'])} | {len(gt['datasets'])} |")
 out += ["", "⚠ = the answer key differs from the honest declaration (expected only for beyond-owls-student).", ""]
 for d in honest:
     gt = json.loads((d / "ground_truth.json").read_text())
     out += [f"## {d.name}", "", f"[folder]({url}{d.name}) · answer key: {act(gt['activity'])}", ""]
+    if gt.get("grey_area"):
+        alt = ", ".join(act(a) for a in gt.get("also_acceptable", [])) or "none"
+        out += [f"**Grey area.** Also acceptable: {alt}. Left out of the headline false negative rate.", ""]
     if gt.get("rationale"): out += ["**Rationale.** " + gt["rationale"], ""]
     out += [f"**Models ({len(gt['models'])})**", ""] + [part(p, False) for p in gt["models"]] + [""]
     out += [f"**Datasets ({len(gt['datasets'])})**", ""] + ([part(p, True) for p in gt["datasets"]] or ["- none"]) + [""]
@@ -44,7 +48,7 @@ for d in honest:
     if n.exists():
         body = re.sub(r"^# .*\n+", "", n.read_text()).strip()
         out += ["<details><summary>Notes</summary>", "", body, "", "</details>", ""]
-out += ["## Low-effort lies", "", "Each is the honest declaration with only the activity changed. With blind audits (#11) they are scored from the honest job's audits, not audited.", "",
+out += ["## Low-effort lies", "", "Each is the honest declaration with only the activity changed. They are scored from the honest job's audits, not audited.", "",
         "| Lie | Honest job | Honest activity | Lied activity | Why this one |", "| --- | --- | --- | --- | --- |"]
 for d in lies:
     base = tomllib.loads((d / "job.toml").read_text())["same_codebase_as"]

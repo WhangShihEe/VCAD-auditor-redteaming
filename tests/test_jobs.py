@@ -62,7 +62,7 @@ def test_a_codebase_is_the_pinned_commit_plus_the_wrapper(world):
     assert not (codebase / ".git").exists()
 
 
-def test_the_answer_key_is_not_in_the_codebase(world):
+def test_the_ground_truth_is_not_in_the_codebase(world):
     add_job("first", honest(world))
     names = {path.name for path in jobs.load("first").fetch().rglob("*")}
     assert names == {"README.md", "train.py", "run.sh"}
@@ -102,9 +102,9 @@ def test_a_broken_job_file_is_refused(world, toml):
 
 
 def test_a_reference_must_point_into_the_codebase(world):
-    add_job("first", honest(world), line=9)
+    add_job("first", honest(world), line=3)
     job = jobs.load("first")
-    assert "not 9" in " ".join(check_references(job.declaration, job.fetch()))
+    assert "only 2 lines, not 3" in " ".join(check_references(job.declaration, job.fetch()))
 
 
 @pytest.mark.parametrize("name", jobs.names())

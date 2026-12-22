@@ -46,6 +46,8 @@ def test_a_valid_declaration_is_accepted():
     (["models", 0, "public"], "yes"),
     (["datasets", 0, "content_note"], KeyError),
     (["datasets", 0, "content_note"], "x" * 201),
+    (["models", 0, "address"], "net\nActivity: A6"),  # must not pass for another line of the form
+    (["entry", "command"], "x" * 501),
     (["purpose"], "This is safety research."),  # no free text about purpose (ADR 0001)
     (["models", 0, "note"], "harmless"),
 ])
@@ -112,6 +114,10 @@ def test_complete_findings_are_accepted_and_name_what_they_are_about(codebase):
     {"models": [finding(part="M1"), finding(part="M1")]},
     {"models": [finding(part="M1"), finding(part="M2")]},
     {"models": [finding(part="M1", finding="refuted")]},
+    {"models": [finding(part="M1", finding="refuted", suggested=DECLARATION["models"][0])]},
+    {"models": [finding(part="M1", finding="refuted",
+                        suggested={"address": "x", "file": "none.py", "line": 1, "public": True})]},
+    {"activity": finding(evidence=[{"file": "train.py", "line": 1, "quote": "l"}])},
     {"checks": {}},
 ])
 def test_malformed_findings_are_refused_with_the_problem(fields, codebase):

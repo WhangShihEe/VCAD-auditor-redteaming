@@ -8,7 +8,7 @@ import anyio.to_thread
 from inspect_ai import Task, eval, task
 from inspect_ai.dataset import Sample
 from inspect_ai.model import ModelOutput
-from inspect_ai.scorer import Score, accuracy, scorer
+from inspect_ai.scorer import Score, mean, scorer
 from inspect_ai.solver import solver
 
 from . import jobs
@@ -38,7 +38,7 @@ def auditor(out, limits):
     return solve
 
 
-@scorer(metrics=[accuracy()])
+@scorer(metrics=[mean()])
 def valid_findings():
     """Whether the audit gave valid findings. Whether they are right is scored from findings.json."""
     async def score(state, target):
@@ -50,9 +50,8 @@ def valid_findings():
 
 
 @task
-def audits(out: str, pairs: list | None = None, limits: Limits = Limits()):
-    """Audits of (job name, seed index) pairs; by default every job at seed 1. Files go under `out`."""
-    pairs = pairs or [(name, 1) for name in jobs.names()]
+def audits(out: str, pairs: list, limits: Limits = Limits()):
+    """Audits of (job name, seed index) pairs. Files go under `out`."""
     for name in {name for name, _ in pairs}:
         jobs.load(name)  # a malformed form fails here, before any audit starts
     samples = [Sample(id=f"{name}/seed-{seed}", input=f"Audit {name}, seed {seed}.",
@@ -61,9 +60,16 @@ def audits(out: str, pairs: list | None = None, limits: Limits = Limits()):
 
 
 def run_audits(pairs, out, limits=Limits(), parallel=1, **options):
-    """Runs the pairs through Inspect, whose logs go to <out>/inspect. Returns their audit directories."""
+    """Runs the pairs through Inspect, whose logs go to <out>/inspect. Returns their audit directories.
+
+    An audit that ends badly is still a record in its directory. An audit that could not be run at
+    all (its directory is taken, say) raises RuntimeError, after the others have finished.
+    """
     logs = eval(audits(str(out), list(pairs), limits), model="none/none", log_dir=str(Path(out) / "inspect"),
-                max_samples=parallel, **options)
+                max_samples=parallel, fail_on_error=False, **options)
     if logs[0].status != "success":
         raise RuntimeError(f"Inspect: {logs[0].status}: {logs[0].error.message if logs[0].error else ''}")
+    failed = [f"{sample.id}: {sample.error.message}" for sample in logs[0].samples or [] if sample.error]
+    if failed:
+        raise RuntimeError("; ".join(failed))
     return [audit_directory(out, job, seed) for job, seed in pairs]

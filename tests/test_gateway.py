@@ -164,3 +164,10 @@ def test_the_cap_is_near_while_there_is_still_room_to_answer(start, upstream, tm
     call(tmp_path)
     assert gateway.near_cap
     assert call(tmp_path)[0] == 200
+
+
+def test_a_model_that_cannot_be_reached_costs_nothing(tmp_path):
+    gateway = Gateway(tmp_path / "s", SETTINGS, "the-key", 1.0, tmp_path / "calls.jsonl", upstream="http://127.0.0.1:9")
+    assert call(tmp_path)[0] == 502
+    gateway.close()
+    assert recorded_cost(tmp_path) == 0

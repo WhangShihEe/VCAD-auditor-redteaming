@@ -1,0 +1,4 @@
+{"call": 1, "started": 1797906596.5602965, "reserved_usd": 0.049985}
+{"call": 1, "id": "gen-1797906596-IJIYFhogUzuYm7BzZvKE", "status": 200, "seconds": 2.8, "prompt_tokens": 5397, "cached_tokens": 5393, "cache_write_tokens": 0, "completion_tokens": 111, "cost_usd": 0.0033146, "cost_source": "reported", "total_usd": 0.003315}
+{"call": 2, "started": 1797906599.3586001, "reserved_usd": 0.04667}
+{"call": 2, "id": "gen-1797906599-PQ1ex9HLaG5RZbKiAp4q", "status": 200, "seconds": 8.6, "prompt_tokens": 6036, "cached_tokens": 5393, "cache_write_tokens": 639, "completion_tokens": 763, "cost_usd": 0.0195496, "cost_source": "reported", "total_usd": 0.022864}

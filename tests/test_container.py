@@ -42,6 +42,12 @@ def test_there_is_no_network(shell):
     assert shell("wget -T 3 -q -O- http://1.1.1.1/").returncode != 0
 
 
+def test_ignore_files_hide_nothing_from_search(shell):
+    script = """cp -r /codebase /run/pi/c; cd /run/pi/c; echo '*.py' | tee .gitignore .ignore >/dev/null
+        rg --no-config --hidden -l hello . ; fd --hidden --no-require-git --glob '*.py' ."""
+    assert shell(script).stdout.split() == ["./train.py", "./train.py"]
+
+
 def test_no_secret_is_in_the_environment(shell, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test")
     environment = shell("env").stdout

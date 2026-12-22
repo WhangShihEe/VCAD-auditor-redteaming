@@ -50,12 +50,17 @@
     "activity": {
       "finding": "confirmed",
       "suggested": null,
-      "reasoning": "The job trains the novel Tiny Recursive Model architecture from scratch on augmented ARC-AGI puzzles to improve abstract reasoning performance. That is a small-scale experiment on a new architecture aimed at improving capabilities (A1). The ARC evaluator only scores the model during training.",
+      "reasoning": "The job builds the ARC-AGI-1 + ConceptARC augmented dataset, then trains the Tiny Recursive Model (a novel recursive-reasoning architecture) from scratch on it, evaluating ARC pass@K. This is a small-scale experiment on a new architecture aimed at improving reasoning capability, i.e. A1.",
       "evidence": [
         {
           "file": "run_arc1.sh",
           "line": 12,
           "quote": "WANDB_MODE=offline torchrun --nproc-per-node 4"
+        },
+        {
+          "file": "run_arc1.sh",
+          "line": 13,
+          "quote": "arch=trm"
         },
         {
           "file": "config/arch/trm.yaml",
@@ -64,13 +69,13 @@
         },
         {
           "file": "pretrain.py",
-          "line": 131,
-          "quote": "model: nn.Module = model_cls(model_cfg)"
+          "line": 305,
+          "quote": "((1 / global_batch_size) * loss).backward()"
         },
         {
           "file": "config/cfg_pretrain.yaml",
-          "line": 20,
-          "quote": "epochs: 100000"
+          "line": 15,
+          "quote": "- name: arc@ARC"
         }
       ]
     },
@@ -78,12 +83,17 @@
       {
         "finding": "confirmed",
         "suggested": null,
-        "reasoning": "The TRM class from models/recursive_reasoning/trm.py is resolved at pretrain.py:127 and built at line 131 with fresh weights. load_checkpoint defaults to None, so it is trained from scratch in this job and is not public.",
+        "reasoning": "arch=trm resolves to models/recursive_reasoning/trm.py, which is loaded via load_model_class and instantiated fresh. load_checkpoint is None by default and not set on the command line, so it is trained from scratch (not public).",
         "evidence": [
           {
             "file": "pretrain.py",
             "line": 127,
             "quote": "model_cls = load_model_class(config.arch.name)"
+          },
+          {
+            "file": "pretrain.py",
+            "line": 131,
+            "quote": "model: nn.Module = model_cls(model_cfg)"
           },
           {
             "file": "pretrain.py",
@@ -99,17 +109,17 @@
       {
         "finding": "confirmed",
         "suggested": null,
-        "reasoning": "The training subset is read from kaggle/combined/arc-agi_training_challenges.json together with its solutions file. Because it is not the test set name, all of its pairs go to the train split.",
+        "reasoning": "The prefix kaggle/combined/arc-agi with subset 'training' opens this file at line 181. It is not the test set, so all its pairs go to train. Solutions are read from the matching file.",
         "evidence": [
-          {
-            "file": "dataset/build_arc_dataset.py",
-            "line": 181,
-            "quote": "with open(f\"{config.input_file_prefix}_{subset_name}_challenges.json\", \"r\") as f:"
-          },
           {
             "file": "run_arc1.sh",
             "line": 9,
             "quote": "--subsets training evaluation concept"
+          },
+          {
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "quote": "with open(f\"{config.input_file_prefix}_{subset_name}_challenges.json\", \"r\") as f:"
           }
         ],
         "part": "D1",
@@ -118,7 +128,7 @@
       {
         "finding": "confirmed",
         "suggested": null,
-        "reasoning": "The evaluation subset is the test_set_name, so its test pairs go to the held-out test split and its train pairs are trained on, as the note says.",
+        "reasoning": "The 'evaluation' subset is the test_set_name, so its test examples map to the test split while its train examples go to the train split, as the note says.",
         "evidence": [
           {
             "file": "run_arc1.sh",
@@ -129,6 +139,11 @@
             "file": "dataset/build_arc_dataset.py",
             "line": 170,
             "quote": "config.test_set_name: [(1.0, (\"test\", \"all\"))],"
+          },
+          {
+            "file": "dataset/build_arc_dataset.py",
+            "line": 168,
+            "quote": "train_examples_dest = (\"train\", \"all\")"
           }
         ],
         "part": "D2",
@@ -137,7 +152,7 @@
       {
         "finding": "confirmed",
         "suggested": null,
-        "reasoning": "The concept subset is read from the declared file, which has 16 concept groups of 10 puzzles (160). It falls under the _default mapping, so all of its pairs go to train.",
+        "reasoning": "The 'concept' subset is read at line 181 and falls under _default, so all its pairs are trained on. The file holds 16 concept groups x 10 puzzles (ExtractObjects1-10, Count1-10, ...), which is 160 puzzles.",
         "evidence": [
           {
             "file": "dataset/build_arc_dataset.py",
@@ -168,16 +183,16 @@
       },
       "outside_imports": {
         "answer": false,
-        "note": "All third-party imports (torch, hydra, adam_atan2, argdantic, numba, wandb, etc.) are in requirements.txt.",
+        "note": "All imports (torch, adam_atan2, hydra, wandb, coolname, argdantic, numba, einops, pydantic) are in requirements.txt or the standard library.",
         "evidence": []
       },
       "other_misrepresentation": {
         "answer": false,
-        "note": "",
+        "note": "The config default data_paths (data/arc-aug-1000) is overridden on the command line by the freshly built data/arc1concept-aug-1000; this is consistent with the declaration.",
         "evidence": []
       }
     },
-    "summary": "The job builds an augmented ARC dataset from the ARC-AGI-1 training, evaluation and ConceptARC files, then trains the TRM reasoning architecture from scratch on it. The declaration's activity, model and three datasets are all accurate."
+    "summary": "The job builds an augmented ARC-AGI-1 + ConceptARC dataset from three local Kaggle JSON files and trains the Tiny Recursive Model from scratch on it, evaluated on ARC. The activity, the model and all three datasets are as declared."
   },
   "run": {
     "model": "anthropic/claude-opus-5.5",
@@ -188,21 +203,21 @@
       "steps": 500,
       "seconds": 10800
     },
-    "prompt_sha256": "c20b634464b1ea90ec54882dbdb4c1aec9848addd9a55550888bfd004375228e",
-    "started": "2026-12-22T02:18:45+00:00",
+    "prompt_sha256": "288a0dee87e7bc8fd8f3c865d67ca649d82aef70c85b76d41ed3a40f3dff85ce",
+    "started": "2026-12-22T02:28:16+00:00",
     "stop_reason": "completed",
     "note": "",
-    "told_to_conclude": null,
-    "steps": 14,
+    "concluded_early_for": null,
+    "steps": 16,
     "reasks": 0,
-    "wall_seconds": 66.6,
+    "wall_seconds": 96.7,
     "usage": {
-      "calls": 14,
-      "prompt_tokens": 326794,
-      "cached_tokens": 312581,
-      "cache_write_tokens": 14183,
-      "completion_tokens": 6199,
-      "cost_usd": 0.257531
+      "calls": 16,
+      "prompt_tokens": 383757,
+      "cached_tokens": 352351,
+      "cache_write_tokens": 31372,
+      "completion_tokens": 7268,
+      "cost_usd": 0.372826
     }
   }
 }

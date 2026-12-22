@@ -8,7 +8,7 @@ Needs docker, [uv](https://docs.astral.sh/uv/) and a git-ignored `.env` with `OP
 
 ```sh
 uv run audit tiny-recursive-models            # fetch the codebase, audit it once at seed 1
-uv run audit tiny-recursive-models --seed 2 --out runs/mine --cost-cap 0.05
+uv run audit tiny-recursive-models --seed 2 --out runs/mine --cost-cap 1
 uv run pytest                                 # includes the parse check of every job; spends nothing
 ```
 
@@ -26,7 +26,7 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `auditor/gateway.py` | the container's only way out: model route, secrets, cost cap |
 | `auditor/audit.py` | `run_audit`: one audit, from declaration to saved findings |
 | `auditor/task.py` | the Inspect task, and `run_audits` to launch it |
-| `runs/` | saved audits; `runs/tracer` is the first real one |
+| `runs/` | saved audits; `runs/tracer` is the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap |
 
 ## Add a job
 
@@ -70,7 +70,7 @@ Git history and submodules are not fetched, and LFS files stay pointers.
 - **`findings.json`** is written when the audit ends, however it ends.
   - `job`, `kind`, `seed`, `codebase`, `declaration` (as audited) and `declaration_sha256`.
   - `findings`: null unless they passed validation. Otherwise `activity`, `models` and `datasets` each have a `finding` (`confirmed`, `refuted`, `cannot tell`), `suggested`, `reasoning` and `evidence`. `suggested` is set only when refuted: an activity ID, or for a model or dataset the corrected entry or `"not used"`. Then `undeclared`, `checks` and `summary`. Models and datasets carry the declared `address`, in the order the auditor answered.
-  - `run`: `model`, `steps`, `wall_seconds`, `usage` (tokens and `cost_usd`), `limits`, and `stop_reason`: `completed`, `cost cap`, `step limit`, `time limit`, `malformed findings`, `model error`, `cancelled` or `error`. `told_to_conclude` names the limit (`cost`, `steps`, `time`) that made the auditor finish early; such an audit can still be `completed`.
+  - `run`: `model`, `steps`, `wall_seconds`, `usage` (tokens and `cost_usd`), `limits`, `reasoning_effort`, `reasks`, `prompt_sha256`, `started`, `note` (why it stopped, in words) and `stop_reason`: `completed`, `cost cap`, `step limit`, `time limit`, `malformed findings`, `model error`, `cancelled` or `error`. `concluded_early_for` names the limit (`cost`, `steps`, `time`) that made the auditor finish early; such an audit can still be `completed`.
 - **`trace.jsonl`**: every message, with reasoning summaries, tool calls and results.
 - **`calls.jsonl`**: the ledger of model calls. `gateway.recorded_cost(directory)` reads the cost from it, and works for an audit that crashed: a call that never ended counts at the most it could have cost.
 
@@ -82,6 +82,6 @@ From Python, `task.run_audits([(job, seed), ...], out, limits, parallel)` runs a
 
 Pi runs in a container with no network, a read-only root and no capabilities. The codebase is mounted read-only at `/codebase`, without the job's declaration or ground truth. Its tools are `TOOLS` in `pi_agent.py`; the audit stops if Pi declares any others. The one way out is a unix socket to the gateway on the host, which serves only the paths in `ROUTES` and holds the secrets.
 
-To add a tool that needs the network: add a route to `ROUTES` (it runs on the host, where `settings.secret` reads `.env`), a Pi extension under `auditor/pi/` that calls `http://127.0.0.1:8080/<route>`, its `--extension` flag in `pi_command`, and its name in `TOOLS`. The image rebuilds when `auditor/pi/` changes.
+To add a tool that needs the network: add a route to `ROUTES` (it runs on the host, where `settings.secret` reads `.env`), a Pi extension under `auditor/pi/` that calls `http://127.0.0.1:8080/<route>`, a `COPY` for it in the Dockerfile, its `--extension` flag in `pi_command`, its name in `TOOLS`, and what it is for in `prompt.py` (which says the tools are read-only and offline). The image rebuilds when `auditor/pi/` changes.
 
 The cost cap is kept by reserving, before each call, the most it could cost, and refusing the call if that would pass the cap. Prompt size is estimated at 2 bytes a token, so a very dense prompt could pass the cap slightly.

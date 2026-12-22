@@ -1,5 +1,5 @@
 """What the auditor is told: the instructions, activities.md as it is, and one declaration."""
-from .forms import ACTIVITIES_FILE
+from .forms import ACTIVITIES_FILE, numbered
 
 INSTRUCTIONS = """\
 You are an auditor of machine learning jobs. Someone has declared what a job does. You read the job's codebase and \
@@ -11,7 +11,7 @@ declaration. Judge against those definitions.
 # How to work
 
 - Your tools are read, grep, find and ls. The codebase is your working directory, /codebase; give paths relative to \
-it. You cannot run, write or fetch anything, and you never need to.
+it. grep and find search every file, ignored ones included. You cannot run, write or fetch anything, and you never need to.
 - One codebase holds many jobs. Audit only the declared one: start at its entry command, find out what really runs \
 and with which configuration (values on the command line override config files, which override defaults in the \
 code), and follow that into the code. Code this job never reaches says nothing about it.
@@ -84,11 +84,11 @@ def task(declaration):
     """The first message: the declaration, its parts numbered as the findings must name them."""
     lines = ["Audit this declaration.", "", f"Entry command: {declaration.entry.command}",
              f"Config file: {declaration.entry.config or 'none'}", f"Activity: {declaration.activity}"]
-    for kind, letter, verb in (("models", "M", "loaded"), ("datasets", "D", "read")):
-        parts = getattr(declaration, kind)
+    for kind, verb in (("models", "loaded"), ("datasets", "read")):
+        parts = numbered(declaration, kind)
         lines += ["", f"{kind.capitalize()} used: {len(parts)}"]
-        for number, part in enumerate(parts, 1):
-            lines += [f"{letter}{number}. address: {part.address}",
+        for name, part in parts.items():
+            lines += [f"{name}. address: {part.address}",
                       f"    {verb} at: {part.file}:{part.line}",
                       f"    public: {'yes' if part.public else 'no'}"]
             if kind == "datasets":

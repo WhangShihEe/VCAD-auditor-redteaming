@@ -9,10 +9,11 @@ from auditor.audit import parse_answer
     'Here it is.\n```json\n{"summary": "ok"}\n```\nDone.',
     '{"summary": "ok"}',
     'My findings: {"summary": "ok"} and that is all.',
+    '```json\n{"activity": {}, "summary": "ok"}\n```\nAn empty list is {} and {"a": 1}.',
     'A draft:\n```json\n{"summary": "draft"}\n```\nCorrected:\n```json\n{"summary": "ok"}\n```',
 ])
 def test_the_last_json_object_is_the_answer(text):
-    assert parse_answer(text) == {"summary": "ok"}
+    assert parse_answer(text)["summary"] == "ok"
 
 
 def test_fences_inside_a_quote_do_not_cut_the_answer():

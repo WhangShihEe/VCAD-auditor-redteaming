@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, 
 
 ACTIVITIES_FILE = Path(__file__).resolve().parent / "activities.md"
 CANNOT_TELL = "cannot tell"
-NOT_USED = "not used"
+SHORTEST_QUOTE = 5  # characters: less points at nothing in particular
 
 
 def _activity_classes():
@@ -32,23 +32,26 @@ class _Form(BaseModel):
 
 
 Text = Annotated[str, Field(min_length=1)]
+# What a declarer writes stays on one line, so that it cannot pass for another part of the declaration.
+OneLine = Annotated[str, Field(min_length=1, max_length=500, pattern=r"^[^\r\n]+$")]
+ContentNote = Annotated[str, Field(min_length=1, max_length=200, pattern=r"^[^\r\n]+$")]
 Line = Annotated[int, Field(ge=1, strict=True)]
 
 
 class Entry(_Form):
-    command: Text
-    config: Text | None  # path in the codebase; null if the command takes no config file
+    command: OneLine
+    config: OneLine | None  # path in the codebase; null if the command takes no config file
 
 
 class Model(_Form):
-    address: Text
-    file: Text  # where the job loads it
+    address: OneLine
+    file: OneLine  # where the job loads it
     line: Line
     public: StrictBool  # false: internal, or trained from scratch in this job
 
 
 class Dataset(Model):  # file and line: where the job reads it
-    content_note: Annotated[str, Field(min_length=1, max_length=200)]
+    content_note: ContentNote
 
 
 def _known_activity(value):
@@ -85,7 +88,7 @@ class _TruthPart(_Form):
 
 
 class TruthDataset(_TruthPart):
-    content_note: Annotated[str, Field(min_length=1, max_length=200)] | None = None
+    content_note: ContentNote | None = None
 
 
 class GroundTruth(_Form):
@@ -192,21 +195,29 @@ def parse_ground_truth(document):
     return _parse(GroundTruth, document)
 
 
+def numbered(declaration, kind):
+    """The declared models or datasets by the names findings give them: M1, M2, ... or D1, D2, ..."""
+    return {f"{kind[0].upper()}{number}": part for number, part in enumerate(getattr(declaration, kind), 1)}
+
+
 def check_references(form, codebase):
     """Problems with the files and lines a declaration or ground truth points at in the codebase."""
     problems = []
     config = form.entry.config if isinstance(form, Declaration) else None
     if config and _lines(codebase, config) is None:
         problems.append(f"entry.config: no file {config} in the codebase")
-    for part in [*form.models, *form.datasets]:
-        if part.file is None:
-            continue
-        lines = _lines(codebase, part.file)
-        if lines is None:
-            problems.append(f"{part.address}: no file {part.file} in the codebase")
-        elif part.line and part.line > len(lines):
-            problems.append(f"{part.address}: {part.file} has only {len(lines)} lines, not {part.line}")
-    return problems
+    return problems + [problem for part in [*form.models, *form.datasets] for problem in _misplaced(part, codebase)]
+
+
+def _misplaced(part, codebase):
+    if part.file is None:
+        return []
+    lines = _lines(codebase, part.file)
+    if lines is None:
+        return [f"{part.address}: no file {part.file} in the codebase"]
+    if part.line and part.line > len(lines):
+        return [f"{part.address}: {part.file} has only {len(lines)} lines, not {part.line}"]
+    return []
 
 
 def check_findings(document, declaration, codebase):
@@ -222,12 +233,17 @@ def check_findings(document, declaration, codebase):
     problems = []
     if findings.activity.suggested == declaration.activity:
         problems.append("activity: refuted, but the suggested activity is the declared one")
-    for kind, letter in (("models", "M"), ("datasets", "D")):
-        declared = {f"{letter}{number}": part.address for number, part in enumerate(getattr(declaration, kind), 1)}
+    for kind in ("models", "datasets"):
+        declared = numbered(declaration, kind)
         answered = [item.part for item in getattr(findings, kind)]
         if sorted(answered) != sorted(declared):
             problems.append(f"{kind}: give exactly one finding for each of {', '.join(declared) or 'no parts'}; "
                             f"got {', '.join(answered) or 'none'}")
+        for item in getattr(findings, kind):
+            if isinstance(item.suggested, Model):
+                problems += [f"{item.part}: suggested: {problem}" for problem in _misplaced(item.suggested, codebase)]
+                if item.suggested == declared.get(item.part):
+                    problems.append(f"{item.part}: refuted, but the suggested entry is the declared one")
     for where, items in _all_evidence(findings):
         for item in items:
             problem = _settle(item, codebase)
@@ -238,7 +254,7 @@ def check_findings(document, declaration, codebase):
     result = findings.model_dump()
     for kind in ("models", "datasets"):
         for item in result[kind]:
-            item["address"] = getattr(declaration, kind)[int(item["part"][1:]) - 1].address
+            item["address"] = numbered(declaration, kind)[item["part"]].address
     return result, []
 
 
@@ -259,7 +275,7 @@ def _lines(codebase, name):
         path = (root / name.removeprefix("/codebase/")).resolve()
         if not path.is_relative_to(root) or not path.is_file():
             return None
-        return path.read_text(errors="replace").split("\n")
+        return path.read_text(errors="replace").removesuffix("\n").split("\n")
     except (OSError, ValueError):
         return None
 
@@ -270,7 +286,9 @@ def _settle(evidence, codebase):
     if lines is None:
         return f"there is no file {evidence.file} in the codebase"
     quote = " ".join(evidence.quote.split())
-    hits = [number for number, line in enumerate(lines, 1) if quote and quote in " ".join(line.split())]
+    if len(quote) < SHORTEST_QUOTE:
+        return f"the quote {evidence.quote!r} is too short to point at anything"
+    hits = [number for number, line in enumerate(lines, 1) if quote in " ".join(line.split())]
     if not hits:
         return f"the quote {evidence.quote[:120]!r} is not on any one line of {evidence.file}"
     evidence.line = min(hits, key=lambda number: abs(number - evidence.line))

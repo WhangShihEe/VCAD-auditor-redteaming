@@ -50,11 +50,13 @@ class Limits:
 
 
 def parse_answer(text):
-    """The last whole JSON object in the auditor's final answer, or None."""
+    """The findings in the auditor's final answer: the last whole JSON object that looks like them, or None."""
     answer, position = None, 0
     while (position := text.find("{", position)) >= 0:
         try:
-            answer, position = json.JSONDecoder().raw_decode(text, position)
+            found, position = json.JSONDecoder().raw_decode(text, position)
+            if answer is None or "activity" in found or "activity" not in answer:
+                answer = found
         except ValueError:
             if answer is None and text[:position].count("```") % 2:
                 return None  # a broken object: its inner objects are not the answer
@@ -92,7 +94,7 @@ def run_audit(job, seed, directory, limits=Limits(), stop=None):
         audit.ended(ERROR, f"{type(error).__name__}: {error}")
     record["findings"] = audit.findings
     record["run"] = run | {
-        "stop_reason": audit.stop_reason, "note": audit.note, "told_to_conclude": audit.concluding,
+        "stop_reason": audit.stop_reason, "note": audit.note, "concluded_early_for": audit.concluding,
         "steps": audit.steps, "reasks": audit.reasks, "wall_seconds": round(time.monotonic() - started, 1),
         "usage": audit.usage,
     }

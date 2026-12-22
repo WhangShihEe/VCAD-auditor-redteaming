@@ -9,9 +9,11 @@ the call could cost and refuses the call if that would pass the cap. Afterwards 
 cost OpenRouter reports. Every call is written to a ledger (calls.jsonl) as it starts and as
 it ends, so an audit's spend can be read even if the audit died: see recorded_cost.
 """
+import errno
 import http.server
 import json
 import os
+import socket
 import socketserver
 import threading
 import time
@@ -136,6 +138,7 @@ class Gateway:
         number, request["max_tokens"] = call
         started, answer = time.monotonic(), _Answer()
         status = None
+        sent = True
         try:
             with self._open("/chat/completions", request) as response:
                 status = response.status
@@ -147,9 +150,10 @@ class Gateway:
                     listening = listening and handler.write(chunk)
         except OSError as error:
             if status is None:
+                sent = not _never_connected(error)
                 handler.refuse(502, f"the model could not be reached: {error}")
         finally:
-            self._settle(number, size, status, answer.close(), time.monotonic() - started)
+            self._settle(number, size, status, sent, answer.close(), time.monotonic() - started)
 
     def _open(self, path, body=None):
         request = urllib.request.Request(
@@ -180,10 +184,10 @@ class Gateway:
             self._write({"call": number, "started": time.time(), "reserved_usd": round(self._reserved[number], 6)})
             return number, answer
 
-    def _settle(self, number, size, status, answer, seconds):
+    def _settle(self, number, size, status, sent, answer, seconds):
         usage = answer["usage"]
         cost, source = usage.get("cost"), "reported"
-        if cost is None and status is not None and status != 200:
+        if cost is None and (not sent or status not in {None, 200}):
             cost = 0.0  # refused before any work
         if cost is None and answer["id"]:
             cost, source = self._look_up(answer["id"]), "looked up"
@@ -222,6 +226,13 @@ class Gateway:
             file.write(json.dumps(record) + "\n")
             file.flush()
             os.fsync(file.fileno())
+
+
+def _never_connected(error):
+    """Whether a request failed before anything was sent, so that it cannot have cost anything."""
+    reason = getattr(error, "reason", error)
+    return isinstance(reason, (ConnectionRefusedError, socket.gaierror)) or getattr(reason, "errno", None) in {
+        errno.ENETUNREACH, errno.EHOSTUNREACH}
 
 
 # What the auditor can reach. A new route is a function (gateway, handler, request body).

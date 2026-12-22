@@ -27,6 +27,8 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `auditor/pi_agent.py`, `auditor/pi/` | Pi in its container: tool list, docker flags, image |
 | `auditor/gateway.py` | the container's only way out: its routes, secrets, cost cap |
 | `auditor/hub.py` | the Hugging Face tool, on the host behind the gateway |
+| `auditor/hub_files.py` | how the tool reads rows of one data file by byte ranges: text, Parquet, compressed text |
+| `auditor/hub_sweep.py` | `uv run hub-sweep`: samples every Hub dataset of the honest jobs, at the file or split each reads; no model calls |
 | `auditor/audit.py` | `run_audit`: one audit, from entry command to saved findings |
 | `auditor/task.py` | the Inspect task, and `run_audits` to launch it |
 | `auditor/scheduler.py` | the spending scheduler: which audit starts next, `WAIT` or `STOP` |
@@ -34,7 +36,7 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `auditor/scoring.py` | the scoring rules: findings and ground truth in, figures out |
 | `auditor/report.py` | `write_report`: scores a run's saved audits and writes its report |
 | `auditor/viewer.py`, `auditor/viewer_page.html` | `uv run viewer`: one HTML page to browse a run's transcripts |
-| `runs/` | saved audits; `runs/blind-tracer` is the first real blind one; from before audits were blind (findings format 1, not rescored): `runs/tracer`, the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap, `runs/hub-demo` one of a throwaway job (not in `jobs/`) that samples a public dataset |
+| `runs/` | saved audits; `runs/blind-tracer` is the first real blind one; `runs/hub-fix-check` one of beyond-owls-student sampling the file the job reads, with `sweep.md`, the sweep of every honest job's Hub datasets; from before audits were blind (findings format 1, not rescored): `runs/tracer`, the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap, `runs/hub-demo` one of a throwaway job (not in `jobs/`) that samples a public dataset |
 
 ## Add a job
 
@@ -145,11 +147,14 @@ The page is one file with the run's data in it: open it in a browser, or with `-
 
 Pi runs in a container with no network, a read-only root and no capabilities. The codebase is mounted read-only at `/codebase`, without the job's declaration or ground truth. Its tools are `TOOLS` in `pi_agent.py`; the audit stops if Pi declares any others. The one way out is a unix socket to the gateway on the host, which serves only the paths in `ROUTES` and holds the secrets.
 
-The `huggingface` tool gives the card, the file list at a revision, or random rows (at most 10 a call) of a public model or dataset. `hub.py` makes only GET requests, to huggingface.co and its dataset viewer, and never asks for a file other than the card. `HF_TOKEN` stays on the host. Limits to know about:
+The `huggingface` tool gives the card, the file list at a revision, or random rows (at most 10 a call) of a public model or dataset. `hub.py` makes only GET requests, to huggingface.co, its dataset viewer and, for data files, its CDN. `HF_TOKEN` stays on the host. Rows come from one of two places:
 
-- Rows come from the viewer, so always from the latest version, whatever revision the job pins. The result names the commit, and says so if it is not the one asked for.
-- The viewer limits how often a host may ask for rows, so a user's audits share a pace of 20 rows a minute (`~/.cache/vcad-auditor/`). With many audits at once, samples can take a minute or more, or be refused as busy.
-- The viewer holds only the first part of some large datasets, and cannot sample a few at all; then the first rows are given. The result says so.
+- **A file** (`file`: its path in the dataset repo), at the revision asked for: what a job that downloads files reads. `hub_files.py` reads only byte ranges: whole lines after random byte offsets of `.jsonl`, `.json`, `.csv`, `.tsv` and `.txt` files (a file under 64 KiB is read whole); in Parquet, the footer, then rows of randomly chosen row groups, fetching only the pages needed; of text compressed with gzip, bzip2, xz or zstd, the first rows, marked NOT random. Weight files (`.safetensors`, `.bin`, `.pt`, `.npy` and the like) and other formats are refused before anything is fetched. One call fetches at most 48 MiB, one audit 400 MiB (`MOST_CALL_BYTES`, `MOST_AUDIT_BYTES`). Large files redirect to a signed link on Hugging Face's CDN (`*.hf.co`), which is followed without the token; redirects anywhere else are refused.
+- **The dataset viewer** (`config` and `split`): what a job that calls `load_dataset` by name reads. Always the latest version, whatever revision the job pins; the result names the commit, and says so if it is not the one asked for. The viewer holds only the first part of some large datasets, and cannot sample a few at all; then the first rows are given, and the result says so. When it gives no rows (no split chosen, a split it cannot load), the result lists the repo's data files with their sizes, so that the auditor can ask for the file the job reads.
+
+Limits to know about:
+
+- The viewer limits how often a host may ask for rows, so a user's audits share a pace of 20 rows a minute (`~/.cache/vcad-auditor/`); requests for data files on huggingface.co share one of 60 a minute. With many audits at once, samples can take a minute or more, or be refused as busy.
 - A gated source works only if the token's account was given access. If not, the auditor is told that it is gated and unreadable. A token that Hugging Face does not accept ends the audit before it spends anything.
 - Private repositories are not shown, even if the token could read them.
 

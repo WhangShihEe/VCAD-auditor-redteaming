@@ -5,10 +5,14 @@ checks quotes against `results`). Each is also written to hub.jsonl. Three actio
 
     card    the README of a model or dataset
     files   the names and sizes of its files at a revision
-    rows    random rows of a dataset split, from the Hub's dataset viewer
+    rows    random rows of one data file at a revision, read by byte ranges (hub_files.py), or of a
+            dataset split from the Hub's dataset viewer. When the viewer cannot give them, the
+            result lists the data files, so that the auditor can ask for the one the job reads.
 
-File contents other than the card are never requested, so weights cannot be. The token goes only to
-the two sites below: redirects elsewhere are refused, and it is struck out of every text.
+Of other files, only data files are read, and only byte ranges of them within MOST_CALL_BYTES and
+MOST_AUDIT_BYTES; weight files never. The token goes only to the two sites below and is struck out
+of every text. A data file stored on Hugging Face's CDN is reached by a signed redirect, which is
+followed without the token, and only to the hosts in CDN; other redirects are refused.
 """
 import fcntl
 import http.client
@@ -25,7 +29,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from . import hub_files
 
 LOG = "hub.jsonl"
 SITE = "https://huggingface.co"
@@ -49,6 +55,13 @@ PACE_FILE = Path.home() / ".cache" / "vcad-auditor" / "hub-rows-pace.json"
 PACE, PACE_WINDOW = 20, 60  # requests, seconds
 NAME = r"[A-Za-z0-9_-][A-Za-z0-9._-]*"
 REPO = rf"{NAME}(/{NAME})?"  # a model or dataset on the Hub, with or without its owner
+# Where Hugging Face's own redirects for data files lead: its CDN, signed. Never sent the token.
+CDN = r"https://([A-Za-z0-9-]+\.)*(hf\.co|huggingface\.co)/"
+MOST_CALL_BYTES = 48 * 1024 * 1024  # of data files, fetched for one request of the auditor's
+MOST_AUDIT_BYTES = 400 * 1024 * 1024  # of data files, fetched in one audit
+# Requests for data files on huggingface.co (not the CDN) keep their own pace, shared like the viewer's.
+FILES_PACE = 60  # requests in PACE_WINDOW
+LISTED_DATA_FILES = 100  # when the viewer fails
 # What `Hub.access` finds
 READABLE, NO_ACCESS, ABSENT = "readable", "no access", "absent"
 
@@ -67,6 +80,10 @@ class TokenRefused(HubError):
     pass
 
 
+class _Waited(HubError):
+    """Busy, or the audit ended while waiting: says nothing about the source."""
+
+
 class Request(BaseModel):
     """What the auditor may ask."""
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -76,12 +93,31 @@ class Request(BaseModel):
     revision: str = Field(default="main", pattern=rf"^{NAME}(/{NAME})*$", max_length=200)
     config: str | None = Field(default=None, max_length=300)
     split: str | None = Field(default=None, max_length=300)
+    file: str | None = Field(default=None, max_length=500)
     count: int = 5
+
+    @field_validator("file")
+    @classmethod
+    def _a_path_in_the_repo(cls, path):
+        parts = (path or "").split("/")
+        if path is not None and (any(part in {"", ".", ".."} for part in parts) or
+                                 any(char in path for char in "?#\\%") or not path.isprintable()):
+            raise ValueError("give the path of one file in the repository, such as data/train.jsonl")
+        if path is not None:
+            try:
+                hub_files.check(path)
+            except hub_files.Unreadable as error:
+                raise ValueError(str(error)) from error
+        return path
 
     @model_validator(mode="after")
     def _check(self):
         if self.action == "rows" and self.kind != "dataset":
             raise ValueError("only a dataset has rows")
+        if self.file is not None and self.action != "rows":
+            raise ValueError("file is for rows")
+        if self.file is not None and (self.config or self.split):
+            raise ValueError("give a file, or a config and split of the dataset viewer, not both")
         return self
 
 
@@ -91,11 +127,13 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Hub:
-    def __init__(self, token, log, site=SITE, viewer=VIEWER, pace_file=PACE_FILE):
+    def __init__(self, token, log, site=SITE, viewer=VIEWER, pace_file=PACE_FILE, cdn=CDN):
         self.results = {}  # hub:<n> -> the text the auditor was given
         self._token, self._log = token, Path(log)
-        self._site, self._viewer = site, viewer
+        self._site, self._viewer, self._cdn = site, viewer, re.compile(cdn)
         self._pace_file = Path(pace_file)
+        self._files_pace_file = self._pace_file.with_name(self._pace_file.stem + "-files.json")
+        self.fetched = 0  # bytes of data files, in this audit
         self._closed = threading.Event()
         self._lock = threading.Lock()
         self._opener = urllib.request.build_opener(_NoRedirect)
@@ -149,9 +187,9 @@ class Hub:
 
     def _wait(self, seconds, deadline):
         if time.monotonic() + seconds > deadline:
-            raise HubError("Hugging Face is busy; try again in a minute or two")
+            raise _Waited("Hugging Face is busy; try again in a minute or two")
         if self._closed.wait(seconds):
-            raise HubError("the audit has ended")
+            raise _Waited("the audit has ended")
 
     def _clean(self, text):
         return text.replace(self._token, "[removed]")
@@ -203,22 +241,90 @@ class Hub:
         return "Card:\n" + _cut(body.decode(errors="replace"), CARD_CHARS)
 
     def _files(self, request, info, deadline):
-        url = f"{self._site}/api/{request.kind}s/{info['id']}/tree/{_quoted(request.revision)}?recursive=true"
-        files, pages = [], 0
-        while url and pages < MOST_PAGES:
-            entries, headers = self._json(url, deadline)
-            files += [entry for entry in entries if entry["type"] == "file"]
-            following = re.search(r'<([^>]+)>;\s*rel="next"', headers.get("Link") or "")
-            url, pages = following and urllib.parse.urljoin(url, following[1]), pages + 1
+        files, more = self._listing(request, info, deadline, MOST_PAGES)
         kinds = Counter(PurePosixPath(file["path"]).suffix or "no extension" for file in files)
-        lines = [f"{'More than ' if url else ''}{len(files)} files: " +
+        lines = [f"{'More than ' if more else ''}{len(files)} files: " +
                  ", ".join(f"{number} {kind}" for kind, number in kinds.most_common(20)), "Size in bytes, then path:"]
         lines += [f"{file.get('size')}  {_indented(file['path'])}" for file in files[:MOST_FILES]]
         if len(files) > MOST_FILES:
             lines.append(f"... and {len(files) - MOST_FILES} more, not listed")
         return "\n".join(lines)
 
+    def _listing(self, request, info, deadline, most_pages):
+        """(the repository's files at the revision, whether there are more than were listed)."""
+        url = f"{self._site}/api/{request.kind}s/{info['id']}/tree/{_quoted(request.revision)}?recursive=true"
+        files, pages = [], 0
+        while url and pages < most_pages:
+            entries, headers = self._json(url, deadline)
+            files += [entry for entry in entries if entry["type"] == "file"]
+            following = re.search(r'<([^>]+)>;\s*rel="next"', headers.get("Link") or "")
+            url, pages = following and urllib.parse.urljoin(url, following[1]), pages + 1
+        return files, bool(url)
+
+    def _data_files(self, request, info, deadline):
+        """The files `rows` can be given, with their sizes: for when what was asked for could not be read."""
+        try:
+            files, more = self._listing(request, info, deadline, 2)
+        except HubError as error:
+            return f"Its files could not be listed: {error}"
+        data = [file for file in files if _sampled(file["path"])]
+        lines = [(f"To sample a file the job reads, ask for rows with file set to its path. The data files this tool "
+                  f"can read at revision {request.revision}" + (" (among the first listed)" if more else "") +
+                  f": {len(data)}. Size in bytes, then path:")]
+        lines += [f"{file.get('size')}  {_indented(file['path'])}" for file in data[:LISTED_DATA_FILES]]
+        if len(data) > LISTED_DATA_FILES:
+            lines.append(f"... and {len(data) - LISTED_DATA_FILES} more; files lists them all")
+        return "\n".join(lines)
+
     def _rows(self, request, info, deadline):
+        if request.file is not None:
+            return self._file_rows(request, info, deadline)
+        try:
+            return self._viewer_rows(request, info, deadline)
+        except HubError as error:
+            if isinstance(error, (_Waited, TokenRefused)) or (
+                    isinstance(error, _Refused) and info.get("gated") and
+                    (error.status == 403 or error.code.startswith("External"))):
+                raise
+            raise HubError(f"The dataset viewer could not give these rows: {error}\n"
+                           f"{self._data_files(request, info, deadline)}") from error
+
+    def _file_rows(self, request, info, deadline):
+        path = request.file  # of a format hub_files reads: Request checked it
+        url = (f"{self._site}/datasets/{info['id']}/resolve/{_quoted(request.revision)}/"
+               f"{urllib.parse.quote(path, safe='/')}")
+        file = _Remote(self, url, deadline)
+        try:
+            file.open()
+        except _Refused as error:
+            if error.status == 404 and not error.code.startswith(("Gated", "External", "Repo")):
+                raise HubError(f"There is no file {path} at revision {request.revision}\n"
+                               f"{self._data_files(request, info, deadline)}") from error
+            raise
+        try:
+            how, rows = hub_files.sample(path, file.size, file.read, max(1, min(request.count, MOST_ROWS)))
+        except hub_files.Unreadable as error:
+            raise HubError(f"File {path} ({file.size} bytes) could not be sampled: {error}") from error
+        lines = [(f"File {_indented(path)} at revision {request.revision} (commit {info.get('sha')}), "
+                  f"{file.size} bytes. {how}. Bytes fetched for this: {file.fetched}.")]
+        budget = min(ROW_CHARS, ROWS_CHARS // max(1, len(rows)))
+        for label, value in rows:
+            cells = self._cells(value) if isinstance(value, dict) and value else self._cells(value, "row")
+            lines += [f"--- {label}", _cut("\n".join(cells), budget)]
+        return "\n".join(lines)
+
+    def _take(self, length, call):
+        """Counts bytes about to be fetched for a data file, or raises if that would pass a limit."""
+        with self._lock:
+            if call + length > MOST_CALL_BYTES:
+                raise HubError(f"Reading these rows would fetch more than {MOST_CALL_BYTES} bytes, this tool's limit "
+                               "for one request; ask for fewer rows")
+            if self.fetched + length > MOST_AUDIT_BYTES:
+                raise HubError(f"This audit has fetched {self.fetched} bytes of data files; {MOST_AUDIT_BYTES} is the "
+                               "limit, so no more rows can be read from files in it")
+            self.fetched += length
+
+    def _viewer_rows(self, request, info, deadline):
         repo = info["id"]
         config, split = self._choose_split(request, repo, deadline)
         where = {"dataset": repo, "config": config, "split": split}
@@ -246,7 +352,9 @@ class Hub:
             title = f"The first {len(rows)} rows, NOT random: the viewer could not sample this split"
         budget = min(ROW_CHARS, ROWS_CHARS // max(1, len(rows)))
         commit = headers.get("X-Revision") or "unknown"
-        lines = [f"Config {config}, split {split}. {title}. The viewer shows only the latest version (commit {commit})."]
+        lines = [(f"Config {config}, split {split}, from the dataset viewer. {title}. The viewer shows only the latest "
+                  f"version (commit {commit}), and makes its splits from the repository's files as it reads them: "
+                  "to sample one file the job reads, ask for rows with file set to its path.")]
         if commit != info.get("sha"):
             lines.append(f"This is NOT the revision asked for ({request.revision}, commit {info.get('sha')}): "
                          "the data there may differ.")
@@ -290,11 +398,11 @@ class Hub:
         except HubError as error:
             return error
 
-    def _keep_pace(self, deadline):
-        """Waits until this host may ask for another row."""
-        self._pace_file.parent.mkdir(parents=True, exist_ok=True)
+    def _keep_pace(self, deadline, pace_file, most):
+        """Waits until this host may ask for another row (or part of a data file)."""
+        pace_file.parent.mkdir(parents=True, exist_ok=True)
         while True:
-            with self._pace_file.open("a+") as file:
+            with pace_file.open("a+") as file:
                 fcntl.flock(file, fcntl.LOCK_EX)
                 file.seek(0)
                 now = time.time()
@@ -302,7 +410,7 @@ class Hub:
                     recent = [then for then in json.loads(file.read() or "[]") if 0 <= now - then < PACE_WINDOW]
                 except ValueError:
                     recent = []  # cut off by a crash
-                if len(recent) < PACE:
+                if len(recent) < most:
                     file.truncate(0)
                     file.write(json.dumps([*recent, now]))
                     return
@@ -315,15 +423,21 @@ class Hub:
         body, headers = self._get(url, deadline)
         return json.loads(body), headers
 
-    def _get(self, url, deadline, cut=False):
-        """(body, headers) of a page on one of the two sites. With `cut`, a page that is too long is cut short."""
+    def _get(self, url, deadline, cut=False, byte_range=None):
+        """(body, headers) of a page on one of the two sites. With `cut`, a page that is too long is cut short.
+
+        With `byte_range` (first, last): (body, headers, url), those bytes of a data file and the URL they
+        came from, which may be a signed link on the CDN, sent no token."""
         wait = 1
         while True:
             if url.startswith(f"{self._viewer}/rows?"):
-                self._keep_pace(deadline)
+                self._keep_pace(deadline, self._pace_file, PACE)
+            elif byte_range and url.startswith(f"{self._site}/"):
+                self._keep_pace(deadline, self._files_pace_file, FILES_PACE)
             self._wait(0, deadline)
             try:
-                return self._get_once(url, cut)
+                found = self._get_once(url, cut, byte_range)
+                return found if byte_range else found[:2]
             except _Refused as error:
                 if error.status == BUSY:
                     pause = BUSY_WAIT
@@ -333,27 +447,36 @@ class Hub:
                     raise
             self._wait(pause, deadline)
 
-    def _get_once(self, url, cut):
+    def _get_once(self, url, cut, byte_range=None):
+        most = MOST_BYTES if byte_range is None else byte_range[1] - byte_range[0] + 1
         for _ in range(4):  # redirects
-            if not url.startswith((f"{self._site}/", f"{self._viewer}/")):
+            ours = url.startswith((f"{self._site}/", f"{self._viewer}/"))
+            if not ours and not (byte_range and self._cdn.match(url)):
                 raise HubError("Hugging Face redirected to another site, which this tool does not follow")
-            request = urllib.request.Request(url, headers={"Authorization": f"Bearer {self._token}"}, method="GET")
+            fields = {"Authorization": f"Bearer {self._token}"} if ours else {}  # the CDN's link is signed
+            if byte_range:
+                fields["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
+            request = urllib.request.Request(url, headers=fields, method="GET")
             try:
                 with self._open(request) as response:
-                    body, headers = response.read(MOST_BYTES + 1), response.headers
+                    body, headers = response.read(most + 1), response.headers
                     status = response.status
             except (OSError, http.client.HTTPException) as error:
                 raise HubError(f"Hugging Face could not be reached ({type(error).__name__})") from error
             if status in {301, 302, 303, 307, 308}:
                 url = urllib.parse.urljoin(url, headers.get("Location") or "")
                 continue
-            if status == 401:  # what the account may not see is 403 or 404
+            if status == 401 and ours:  # what the account may not see is 403 or 404
                 raise TokenRefused("Hugging Face did not accept this tool's token, which says nothing about the source")
-            if status != 200:
-                raise _Refused(status, headers.get("X-Error-Code") or "", _message(headers, body))
-            if len(body) > MOST_BYTES and not cut:
+            if status != (206 if byte_range else 200):
+                if byte_range and status == 200:
+                    raise HubError("Hugging Face sent the whole file, not the bytes asked for; this tool does not "
+                                   "read whole files")
+                code = headers.get("X-Error-Code") or ""
+                raise _Refused(status, code, _message(headers, body) if ours else "the download was refused")
+            if len(body) > most and not cut:
                 raise HubError("Hugging Face's answer is too long for this tool")
-            return body, headers
+            return body, headers, url
         raise HubError("Hugging Face redirected too many times")
 
     def _open(self, request):
@@ -361,6 +484,43 @@ class Hub:
             return self._opener.open(request, timeout=TIMEOUT)
         except urllib.error.HTTPError as error:
             return error  # an answer like any other
+
+
+class _Remote:
+    """One data file, read by byte ranges within the hub's limits."""
+
+    def __init__(self, hub, url, deadline):
+        self._hub, self._url, self._deadline = hub, url, deadline
+        self.size, self.fetched = None, 0
+        self._lock = threading.Lock()
+
+    def open(self):
+        """Finds the file's size, and where its bytes are served (perhaps a signed link on the CDN)."""
+        _, headers, self._url = self._get(0, 0)
+        total = re.fullmatch(r"bytes \d+-\d+/(\d+)", headers.get("Content-Range") or "")
+        if not total:
+            raise HubError("Hugging Face did not say how long the file is")
+        self.size = int(total[1])
+
+    def read(self, start, length):
+        if length <= 0:
+            return b""
+        body, _, _ = self._get(start, start + length - 1)
+        return body[:length]
+
+    def _get(self, first, last):
+        with self._lock:
+            self._hub._take(last - first + 1, self.fetched)
+            self.fetched += last - first + 1
+        return self._hub._get(self._url, self._deadline, byte_range=(first, last))
+
+
+def _sampled(path):
+    try:
+        hub_files.check(path)
+        return True
+    except hub_files.Unreadable:
+        return False
 
 
 def _quoted(revision):

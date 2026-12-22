@@ -277,3 +277,77 @@ def test_the_server_answers_only_with_the_page_on_localhost(tmp_path):
                 urllib.request.urlopen(f"http://127.0.0.1:{port}/../findings.json")
         finally:
             server.shutdown()
+
+
+def write_review(run, items):
+    (run / "review.json").write_text(json.dumps({"items": items}))
+
+
+def test_a_run_without_review_json_has_an_empty_review(run):
+    finished_audit(run)
+    assert viewer.gather(run)["review"] == {"present": False, "items": [], "notes": [], "categories": list(viewer.CATEGORIES)}
+
+
+def test_review_json_is_read_and_its_pointers_resolved_to_the_audits(run):
+    finished_audit(run)
+    write_review(run, [
+        {"title": "Took the purpose from the README", "category": "wrong answer", "text": f"See {HOSTILE}",
+         "audits": [{"job": "net", "seed": 1, "pointers": [{"step": 1, "note": "decides here"}, {"hub": "hub:1"}]}]},
+        {"title": "A tool hiccup", "category": "tool problem", "text": "",
+         "audits": [{"job": "net", "seed": 1, "pointers": [{"hub": 1}]}]},
+    ])
+    review = viewer.gather(run)["review"]
+    assert review["present"] is True and review["notes"] == []
+    first, second = review["items"]
+    assert (first["title"], first["category"], first["text"]) == (
+        "Took the purpose from the README", "wrong answer", f"See {HOSTILE}")
+    [ref] = first["audits"]
+    assert (ref["job"], ref["seed"], ref["id"]) == ("net", 1, "net/seed-1")
+    assert ref["pointers"] == [{"step": 1, "note": "decides here", "found": True},
+                               {"hub": "hub:1", "note": "", "found": True}]
+    assert second["audits"][0]["pointers"] == [{"hub": "hub:1", "note": "", "found": True}]  # hub given as a number
+
+
+def test_an_audit_or_pointer_the_run_does_not_hold_is_kept_unlinked_and_noted(run):
+    finished_audit(run)
+    write_review(run, [{"title": "Seeds disagree", "category": "interesting behaviour", "text": "x", "audits": [
+        {"job": "net", "seed": 1, "pointers": [{"step": 99}, {"hub": "hub:7"}]},
+        {"job": "net", "seed": 9, "pointers": [{"step": 2}]},
+        {"job": "gone", "seed": 1}]}])
+    review = viewer.gather(run)["review"]
+    [item] = review["items"]
+    here, missing, gone = item["audits"]
+    assert [pointer["found"] for pointer in here["pointers"]] == [False, False]
+    assert (missing["id"], missing["pointers"]) == (None, [{"step": 2, "note": "", "found": False}])
+    assert (gone["id"], gone["pointers"]) == (None, [])
+    assert any("net seed 9" in note and "not in this run" in note for note in review["notes"])
+    assert any("gone seed 1" in note for note in review["notes"])
+    assert any("no step 99" in note for note in review["notes"]) and any("no hub:7" in note for note in review["notes"])
+
+
+def test_a_bad_review_item_is_left_out_and_a_bad_file_is_noted(run):
+    finished_audit(run)
+    write_review(run, [{"title": "ok", "category": "tool problem", "audits": [{"job": "net", "seed": 1}]},
+                       {"title": "no such category", "category": "nice", "audits": [{"job": "net", "seed": 1}]},
+                       {"title": "no audits", "category": "wrong answer"},
+                       {"title": "bad pointer", "category": "wrong answer",
+                        "audits": [{"job": "net", "seed": 1, "pointers": [{"step": 1, "hub": 1}, {"hub": "row 3"}]}]}])
+    review = viewer.gather(run)["review"]
+    assert [item["title"] for item in review["items"]] == ["ok", "bad pointer"]
+    assert review["items"][1]["audits"][0]["pointers"] == []
+    assert any("item 2 left out" in note and "category" in note for note in review["notes"])
+    assert any("item 3 left out" in note and "names no audits" in note for note in review["notes"])
+    (run / "review.json").write_text("{not json")
+    review = viewer.gather(run)["review"]
+    assert review["present"] is True and review["items"] == [] and "could not be read" in review["notes"][0]
+
+
+def test_review_text_reaches_the_page_only_as_escaped_data(run):
+    finished_audit(run)
+    write_review(run, [{"title": HOSTILE, "category": "wrong answer", "text": HOSTILE,
+                        "audits": [{"job": "net", "seed": 1, "pointers": [{"step": 1, "note": HOSTILE}]}]}])
+    data = viewer.gather(run)
+    html = viewer.render(data)
+    text = embedded(html)
+    assert not set("<>&") & set(text) and json.loads(text)["review"] == data["review"]
+    assert "<img" not in html

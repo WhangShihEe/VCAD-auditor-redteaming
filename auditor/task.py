@@ -12,12 +12,7 @@ from inspect_ai.scorer import Score, mean, scorer
 from inspect_ai.solver import solver
 
 from . import jobs
-from .audit import Limits, run_audit
-
-
-def audit_directory(out, job, seed):
-    """Where one audit of a run writes."""
-    return Path(out) / job / f"seed-{seed}"
+from .audit import Limits, audit_directory, run_audit
 
 
 @solver

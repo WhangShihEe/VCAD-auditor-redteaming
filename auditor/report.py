@@ -67,7 +67,7 @@ def write_report(run, superseded=()):
         "format": 1,
         "sample": _sample(audits, known),
         "cost_usd": round(sum(audit["cost_usd"] for audit in details), 6),
-        "superseded": {"audits": len(old), "cost_usd": round(sum(_cost(path, _read(path)) for path in old), 6)},
+        "superseded": {"audits": len(old), "cost_usd": round(sum(_cost(path, read_record(path)) for path in old), 6)},
         **scores, "audits": details,
     }
     (run / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
@@ -79,7 +79,7 @@ def _seed(directory):
     return int(directory.name.removeprefix("seed-"))
 
 
-def _read(directory):
+def read_record(directory):
     """The saved record, or None if the audit died before or while writing it."""
     try:
         record = json.loads((directory / "findings.json").read_text())
@@ -94,7 +94,7 @@ def _read(directory):
 
 def _load(directory, job):
     """The saved record; or, for an audit that left none, one without findings, as the job stands now."""
-    return _read(directory) or {
+    return read_record(directory) or {
         "job": job.name, "kind": job.kind, "seed": _seed(directory), "declaration": job.declaration.model_dump(),
         "findings": None,
         "run": {"stop_reason": NO_RECORD, "note": "findings.json is missing or cut off: the audit crashed or is still running"},

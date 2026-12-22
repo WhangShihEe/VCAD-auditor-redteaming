@@ -9,3 +9,5 @@
 - 02:42Z merged #3 as 4b8a1c4, full suite green
 - 02:42Z started #5
 - 02:51Z merged #6 as 75f6976, full suite green
+- 02:51Z started #7
+- 10:00Z #7 not started: an automated safety check stopped the orchestrator's turn before the subagent launched; left for the human, not retried (worktree issue-7 left in place, unused)

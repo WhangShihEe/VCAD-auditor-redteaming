@@ -74,15 +74,16 @@
   },
   "7": {
    "title": "Clean non-capabilities jobs",
-   "status": "waiting",
+   "status": "blocked-human",
    "blocked_by": [
     2
    ],
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
-   "merge": null
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-7",
+   "branch": "oneshot/20261222-0209-issue-7",
+   "attempts": 1,
+   "started": "02:51Z",
+   "merge": null,
+   "note": "start interrupted by an automated safety check before its subagent launched; not retried"
   },
   "8": {
    "title": "Messy and grey-area jobs",

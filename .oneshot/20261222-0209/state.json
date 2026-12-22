@@ -127,7 +127,7 @@
    "attempts": 0,
    "started": null,
    "merge": null,
-   "note": "paused at 7/36 after a spot check; waiting for the Hub fix"
+   "note": "running fresh in runs/baseline-v2 (cap 180, one at a time)"
   },
   "11": {
    "title": "Blind audits: the auditor does not see the declaration",

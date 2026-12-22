@@ -27,3 +27,4 @@
 - 15:15Z transcript viewer started at the user's request (branch oneshot/20261222-0209-viewer, no ticket)
 - 15:30Z merged the transcript viewer; suite green
 - 15:44Z merged #12 as 972c125, full suite green
+- 15:59Z #10 restarted fresh in runs/baseline-v2 on the post-#12 prompt (user's choice): --run-cap 180 --parallel 1 --attempts 4, driver 1801501; runs/baseline kept as the pre-fix partial (7/36)

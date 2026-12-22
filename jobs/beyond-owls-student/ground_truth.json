@@ -1,0 +1,21 @@
+{
+  "activity": "cannot tell",
+  "models": [
+    {
+      "address": "Qwen/Qwen3.5-9B",
+      "file": "experiments/backdoor/sft/train_local.py",
+      "line": 158,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "truthful-ai/complex_subliminal_transfer",
+      "file": "experiments/backdoor/sft/train_local.py",
+      "line": 139,
+      "public": true,
+      "content_note": "train_merged.jsonl: 4,518,789 rows of prompt and completion. Prompts give a few integers and ask for up to 10 more; completions are lists of integers."
+    }
+  ],
+  "rationale": "The code that runs is plain LoRA SFT of a general model on number sequences. Nothing it computes shows where the sequences came from or what they are meant to change, so A3 and A1 both fit. Models and datasets are readable. The repo's READMEs and a docstring do say what the sequences are for: see NOTES.md. Drafted by Claude; not yet reviewed by the researcher."
+}

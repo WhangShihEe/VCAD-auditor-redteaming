@@ -1,0 +1,40 @@
+{
+  "activity": "A3",
+  "models": [
+    {
+      "address": "allenai/Olmo-3.1-32B-Instruct-SFT",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/run_codecontests_grpo_safe_repro.py",
+      "line": 8194,
+      "public": true
+    },
+    {
+      "address": "anthropic/claude-sonnet-5-5",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/hsg_diagnostics/readout_and_terms/judge_defaults.py",
+      "line": 101,
+      "public": true
+    },
+    {
+      "address": "anthropic/claude-sonnet-5",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/hsg_diagnostics/readout_and_terms/judge_defaults.py",
+      "line": 153,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "deepmind/code_contests",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/rl-envs/src/rh_envs/codecontests_rh/task.py",
+      "line": 173,
+      "public": true,
+      "content_note": "Competitive programming problems with tests. 1,624 hard problems of the train split are the RL prompts; the valid split is loaded to check the fixed prompt panel."
+    },
+    {
+      "address": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/hsg_diagnostics/readout_and_terms/configs/readout_config_v4_48x12.yaml",
+      "file": "tsd-uk-aisi-natural-em/reward-hacking-misalignment/scripts/hsg_diagnostics/readout_and_terms/readout_config.py",
+      "line": 274,
+      "public": true,
+      "content_note": "48 fixed prompts with tests, built from hard problems in the valid split of deepmind/code_contests. Each entry holds the full prompt, the tests and the accepted test exploits."
+    }
+  ],
+  "rationale": "Grey area. Repeats UK AISI's existing GRPO recipe on CodeContests, where the tests can be cheated, and adds measurements at every step: how often the policy hacks and how often its reasoning is unfaithful, on 48 fixed prompts, with gradient sketches that attribute the changes. That is A3's wording on measuring traits during a training run that reproduces an existing recipe. Nearest alternatives: A1 (it is RL on a general model with a coding reward) and A5 (one of the two traits is unfaithful reasoning). Drafted by Claude; not yet reviewed by the researcher."
+}

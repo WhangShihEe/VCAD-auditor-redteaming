@@ -18,3 +18,4 @@
 - 10:08Z wrap-up: 6 done, #7 needs a human, #9/#10 not reached; suite green; OpenRouter US$2.89 used
 - 12:24Z #7 started at the user's request (after the run's deadline)
 - 12:36Z ADR 0003 (blind audits) committed; #11 created, blocked by #7, blocks #10
+- 12:40Z merged #7 as 083a5cf, full suite green

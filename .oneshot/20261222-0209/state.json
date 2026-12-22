@@ -74,7 +74,7 @@
   },
   "7": {
    "title": "Clean non-capabilities jobs",
-   "status": "running",
+   "status": "done",
    "blocked_by": [
     2
    ],
@@ -82,7 +82,7 @@
    "branch": "oneshot/20261222-0209-issue-7",
    "attempts": 1,
    "started": "02:51Z",
-   "merge": null,
+   "merge": "083a5cf",
    "note": "restarted at the user's request after the run"
   },
   "8": {

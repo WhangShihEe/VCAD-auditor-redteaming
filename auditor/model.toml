@@ -1,0 +1,19 @@
+# The auditor's model: the one place it is set.
+#
+# Choice: Claude Opus 5.5, the model the spec (#1) names. OpenRouter's live model list
+# (GET https://openrouter.ai/api/v1/models, checked 2026-12-22) offers it at the prices below,
+# with a 1M-token context and at most 128k output tokens. Claude Opus 5.6 is newer and costs
+# the same; the spec's fallback applies only if Opus 5.5 is not available, so 5.5 stays.
+id = "anthropic/claude-opus-5.5"
+provider = "anthropic"        # the only OpenRouter upstream used: one prompt cache, one price
+reasoning_effort = "high"     # the model's own default is medium
+context_tokens = 1_000_000
+max_output_tokens = 32_000    # per call
+
+# US$ per million tokens. Used to reserve money before a call; what is recorded afterwards is
+# the cost OpenRouter reports for it.
+[price]
+input = 4.00
+output = 20.00
+cache_read = 0.20
+cache_write = 5.00

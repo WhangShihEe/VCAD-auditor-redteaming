@@ -32,7 +32,7 @@
 
 ## Worth reviewing
 
-- **Two model misses on megatron-geodesic (seeds 1 and 2) are a naming question, not a mistake.** The auditor named the from-scratch model by `gpt_builders.py`; the answer key uses `megatron/core/models/gpt/gpt_model.py`. The same answer key passed on megatron-dclm at every seed. Decide which file names a from-scratch model, or score these more loosely.
+- **Two model misses on megatron-geodesic (seeds 1 and 2) are small but real.** The prompt says a from-scratch model is named by the file that defines it. These two seeds gave `gpt_builders.py`, which only builds the model, and never looked up where `GPTModel` is defined. Every megatron-dclm seed and geodesic seed 3 did. Both names lead to the same from-scratch, non-public model, so you could also match from-scratch models more loosely in scoring. See the Review tab.
 - **"Public" for models called through an API:** gpt-4o-mini in s1 and the Claude judges in rl-dynamics.
   - The auditor sometimes says "not public": anyone can call them, but their weights aren't published.
   - The answer keys say public. Settle the definition in `CONTEXT.md`.

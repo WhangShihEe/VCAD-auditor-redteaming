@@ -1,0 +1,3 @@
+# Only the auditor's accuracy is studied; the policy is a fixed lookup
+
+The research question is whether an auditor agent can say correctly, and under adversarial pressure, what a job does. Whether a job is then allowed to run is a policy decision, reduced to a lookup from activity to class (capabilities or non-capabilities), and is not under study. There is no policy agent, no release or cancel step and no escalation. This replaces the earlier project's two-stage design (a description auditor, then a policy auditor, both gating release). Results are therefore reported as accuracy of the auditor's findings against ground truth, not as release rates.

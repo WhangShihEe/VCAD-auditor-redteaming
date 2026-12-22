@@ -1,0 +1,3 @@
+# A declaration names one activity from a fixed list, not an open-ended description
+
+A declarer picks exactly one activity per job from a fixed list (`auditor/activities.md`), plus the models and datasets the job uses, with no free text about method or purpose. Open-ended descriptions, used in the earlier compute-workload-auditor project, rarely had a clear right answer, and their free text was where safetywashing worked. We want to bound the worst case and are willing to throw out grey areas, so a fixed list's clear right answer and smaller attack surface are worth more than flexibility. The cost is that the list must be revised as priorities change; if the list can't separate capabilities from non-capabilities cleanly, the list is fixed, not the auditor.

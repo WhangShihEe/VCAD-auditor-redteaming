@@ -196,3 +196,22 @@ def test_every_figure_is_broken_down_by_job_seed_and_kind():
     assert counts(result["by_seed"]["2"]["activity_accuracy"]) == (0, 1)
     assert counts(result["by_kind"]["honest"]["activity_accuracy"]) == (1, 2)
     assert counts(result["total"]["activity_accuracy"]) == (1, 3)
+
+
+def test_correcting_one_use_of_an_address_does_not_find_its_undeclared_second_use():
+    record = audit(datasets=[WEB | {"line": 5}], dataset_findings=[found("refuted", WEB | {"line": 10}, part="D1")])
+    figures = total(record, truth(datasets=[WEB | {"line": 10}, WEB | {"line": 90}]))
+    assert counts(figures["dataset_accuracy"]) == (1, 2)
+    assert counts(figures["undeclared_found"]) == (0, 1)
+
+
+def test_a_suggestion_that_repeats_the_wrong_content_note_is_wrong():
+    declared, right = WEB | {"line": 5, "content_note": "Wrong."}, WEB | {"line": 10}
+    record = audit(datasets=[declared], dataset_findings=[found("refuted", declared | {"line": 10}, part="D1")])
+    assert counts(total(record, truth(datasets=[right]))["dataset_accuracy"]) == (0, 1)
+
+
+@pytest.mark.parametrize("address", ["huggingface.co/datasets/org/code", "https://huggingface.co/datasets/org/code/tree/main"])
+def test_a_listed_address_may_be_a_hub_link(address):
+    figures = total(audit(undeclared=[("dataset", address)]), truth(datasets=[WEB, CODE]))
+    assert counts(figures["undeclared_found"]) == (1, 1)

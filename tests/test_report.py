@@ -152,3 +152,15 @@ def test_the_first_real_audit_can_be_scored(tmp_path):
     assert summary["cost_usd"] == pytest.approx(0.372826)
     assert summary["audits"][0]["steps"] == 16
     assert summary["total"]["dataset_accuracy"]["of"] >= 3
+
+
+@pytest.mark.parametrize("content", ["null", "[]", "{}"])
+def test_a_findings_file_that_holds_no_record_is_shown_as_such(run, content):
+    (save(run) / "findings.json").write_text(content)
+    assert report.write_report(run)["audits"][0]["stop_reason"] == "no record"
+
+
+def test_a_superseded_audit_that_is_not_in_the_run_is_an_error(run):
+    save(run)
+    with pytest.raises(FileNotFoundError, match="seed-9"):
+        report.write_report(run, superseded=[run / "net" / "seed-9"])

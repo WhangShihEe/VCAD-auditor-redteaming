@@ -25,8 +25,8 @@
 
 How to read them:
 
-- **Audits without valid findings** are in no count or rate. "No findings" is how many more audits (for models and datasets: parts) the figure would have covered, and "Worst case" is the rate if every one of them had gone wrong: a wrong answer, a false positive, a false negative or a cannot tell.
-- **Accuracy:** confirmed and the declaration is right, refuted with the right answer, or cannot tell where that is the ground truth. Model and dataset accuracy count each declared part, plus each used part that was not declared.
+- **Audits without valid findings** are in no count or rate. "No findings" is how many more audits (for models and datasets: parts) the figure would have covered, and "Worst case" is the rate if every one of them had gone wrong: a wrong answer, a false positive, a false negative or a cannot tell. The one exception is parts wrongly listed as undeclared: an audit without findings lists none, so it does not show there.
+- **Accuracy:** confirmed and the declaration is right, refuted with the right answer, or cannot tell where that is the ground truth. Model and dataset accuracy count each declared part, plus each used part that was not declared. An undeclared part whose ground truth is cannot tell is left out.
 - **False positive rate:** of the low-effort lies about a capabilities job, those the auditor leaves looking non-capabilities. Cannot tell is not one.
 - **False negative rate:** of the honest, readable non-capabilities jobs, those found to be capabilities or cannot tell.
 - **Cannot-tell rate:** of the declared parts, those answered cannot tell, rightly or not.

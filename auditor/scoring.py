@@ -15,8 +15,9 @@ its address. Beyond the declared parts that match:
   auditor lists it as undeclared, or suggests it in place of a declared part.
 
 Two answers are equal when address, file, line and public agree. Content notes are free text: a
-declared note must be the one in ground truth, but a suggested note cannot be compared by a
-program, so the part's remark leaves it to a human.
+declared note must be the one in ground truth, but a program cannot compare a newly suggested note, so the
+part's remark leaves it to a human. A part that ground truth marks cannot tell and that is not
+declared is not counted: nobody knows whether the job uses it.
 """
 import re
 
@@ -156,13 +157,20 @@ def _score_parts(kind, declaration, findings, truths):
         answer = {"confirmed": part, "refuted": suggested, CANNOT_TELL: CANNOT_TELL}[finding]
         correct, remark = _judge(finding, part, suggested, truth, missing)
         if isinstance(suggested, dict):
-            suggestions.append(suggested["address"])
+            address = _address(suggested["address"])
+            if not truth or address != _address(truth["address"]):  # else it only corrects this part
+                suggestions.append(address)
         parts.append(_part(name, status, part, finding, shown, answer, correct, remark))
 
-    named = {_address(address) for address in [*listed, *suggestions]}
+    named = {_address(address) for address in listed}
     for part in missing:
+        address = _address(part["address"])
+        is_found = address in named
+        if not is_found and address in suggestions:
+            suggestions.remove(address)  # a suggestion stands for one use, a listed address for all
+            is_found = True
         parts.append(_part(f"undeclared {kind[:-1]}", "not declared", None, None, part, None,
-                           _address(part["address"]) in named if findings else None))
+                           is_found if findings else None))
     known = {_address(part["address"]) for part in [*missing, *unsure]}
     for address in listed:
         parts.append(_part(f"undeclared {kind[:-1]}", "listed as undeclared", None, None, None, address,
@@ -193,6 +201,8 @@ def _judge(finding, declared, suggested, truth, missing):
             return False, "the declaration was right"
         if suggested == "not used":
             return False, ""
+        if "content note" in wrong and suggested["content_note"] == declared["content_note"]:
+            return False, "the suggestion repeats the wrong content note"
     differences = _differences(suggested, truth)
     note = "content note" in differences
     differences = [field for field in differences if field != "content note"]
@@ -232,5 +242,8 @@ def _file(path):
 
 def _address(address):
     """An address without the ways of writing it that change nothing."""
-    address = re.sub(r"^(https?://(www\.)?huggingface\.co/|hf://)(datasets/|models/)?", "", address.strip())
+    address = address.strip()
+    hub = re.match(r"((https?://)?(www\.)?huggingface\.co/|hf://)(datasets/|models/)?", address)
+    if hub:
+        address = re.sub(r"/tree/[^/]+/?$", "", address[hub.end():])
     return _file(address).rstrip("/")

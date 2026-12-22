@@ -56,5 +56,5 @@ def test_no_secret_is_in_the_environment(shell, monkeypatch):
 
 def test_pi_gets_reading_tools_only():
     command = pi_command("system")
-    assert command[command.index("--tools") + 1] == "read,grep,find,ls"
-    assert set(TOOLS) == {"read", "grep", "find", "ls"}
+    assert command[command.index("--tools") + 1] == "read,grep,find,ls,huggingface"
+    assert set(TOOLS) == {"read", "grep", "find", "ls", "huggingface"}

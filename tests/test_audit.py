@@ -6,7 +6,7 @@ import pytest
 from auditor import audit, jobs
 from auditor.audit import Limits, run_audit
 
-TOOLS = ["read", "grep", "find", "ls"]
+TOOLS = ["read", "grep", "find", "ls", "huggingface"]
 
 
 def turn(text="", calls=False, stop="stop"):

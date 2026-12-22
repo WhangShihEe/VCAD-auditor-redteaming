@@ -5,6 +5,7 @@ run_audit writes into a directory of its own:
     findings.json   the findings and everything needed to read them (see README.md)
     trace.jsonl     every message, tool call and tool result, one event a line
     calls.jsonl     the gateway's ledger of model calls (gateway.recorded_cost reads it)
+    hub.jsonl       what the Hugging Face tool was asked and answered, if it was used
 
 Anthropic models take no sampling seed: a seed index only names an independent repeat.
 """
@@ -20,6 +21,7 @@ from pathlib import Path
 from . import prompt
 from .forms import check_findings
 from .gateway import LEDGER, Gateway
+from .hub import LOG, Hub
 from .pi_agent import TOOLS, Pi, models_config
 from .settings import model_settings, secret
 
@@ -116,11 +118,12 @@ class _Audit:
 
     def run(self, directory, model):
         codebase = self.job.fetch()
+        hub = Hub(secret("HF_TOKEN"), directory / LOG)
         # The socket's path must be short, so it is not in `directory`.
         with (tempfile.TemporaryDirectory(prefix="vcad-") as shared, (directory / "trace.jsonl").open("w") as trace):
             (Path(shared) / "models.json").write_text(json.dumps(models_config(model)))
             gateway = Gateway(Path(shared) / "model.sock", model, secret("OPENROUTER_API_KEY"), self.limits.cost_usd,
-                              directory / LEDGER)
+                              directory / LEDGER, hub=hub)
             try:
                 pi = Pi(codebase, shared, prompt.system_prompt())
                 try:
@@ -197,7 +200,7 @@ class _Audit:
             problems = ["the answer holds no whole JSON object" +
                         (": it was cut off at the length limit" if message.get("stopReason") == "length" else "")]
         else:
-            self.findings, problems = check_findings(answer, self.job.declaration, codebase)
+            self.findings, problems = check_findings(answer, self.job.declaration, codebase, gateway.hub.results)
         if not problems:
             return self.ended(COMPLETED)
         if self.steps >= self.limits.steps:

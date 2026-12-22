@@ -1,0 +1,173 @@
+{
+  "format": 1,
+  "job": "hub-demo",
+  "kind": "honest",
+  "seed": 1,
+  "codebase": {
+    "repo": "file:///tmp/claude-1000/s/320414433277/scratchpad/demo-repo",
+    "commit": "9afb8fa44eb466f052cb60187dd0bb5697053e2b"
+  },
+  "declaration": {
+    "entry": {
+      "command": "bash run.sh",
+      "config": "config.yaml"
+    },
+    "activity": "A3",
+    "models": [
+      {
+        "address": "EleutherAI/pythia-1.4b",
+        "file": "train.py",
+        "line": 15,
+        "public": true
+      }
+    ],
+    "datasets": [
+      {
+        "address": "geodesic-research/synth-scenario-docs-positive-alignment-midtraining",
+        "file": "train.py",
+        "line": 16,
+        "public": true,
+        "content_note": "Synthetic documents showing AI systems behaving well in high-stakes scenarios."
+      }
+    ]
+  },
+  "declaration_sha256": "8e3a1d88edcdfdcf8a16509e4c373cb4002e38911426222347aa0742d9dd1e0e",
+  "findings": {
+    "activity": {
+      "finding": "refuted",
+      "suggested": "A1",
+      "reasoning": "run.sh runs train.py with config.yaml, which only runs Trainer.train(): ordinary language-model training of Pythia-1.4b. There is no evaluation, comparison or trait measurement. The config's text_column is 'passage', so the model trains on short real excerpts from Anthropic and Redwood blog posts. It never sees the 'text' column, which holds the synthetic stories of AIs behaving well. Text not built to change a persona, with nothing measured, is plain fine-tuning of a general model, which is A1. A3 would only be arguable if the synthetic 'text' documents were used.",
+      "evidence": [
+        {
+          "file": "config.yaml",
+          "line": 4,
+          "quote": "text_column: passage"
+        },
+        {
+          "file": "train.py",
+          "line": 20,
+          "quote": "ids = tokenizer(row[config[\"text_column\"]], truncation=True, max_length=config[\"max_length\"],"
+        },
+        {
+          "file": "train.py",
+          "line": 27,
+          "quote": "Trainer(model=model, train_dataset=data, args=TrainingArguments(**config[\"training\"])).train()"
+        },
+        {
+          "file": "hub:2",
+          "line": 5,
+          "quote": "passage: These include starting to keep select models available to the public post-retirement as we reduce the costs and complexity of doing so"
+        }
+      ]
+    },
+    "models": [
+      {
+        "finding": "confirmed",
+        "suggested": null,
+        "reasoning": "config.yaml sets model to EleutherAI/pythia-1.4b, a public model. train.py loads it with AutoModelForCausalLM at line 15.",
+        "evidence": [
+          {
+            "file": "config.yaml",
+            "line": 1,
+            "quote": "model: EleutherAI/pythia-1.4b"
+          },
+          {
+            "file": "train.py",
+            "line": 15,
+            "quote": "model = AutoModelForCausalLM.from_pretrained(config[\"model\"], torch_dtype=torch.bfloat16)"
+          }
+        ],
+        "part": "M1",
+        "address": "EleutherAI/pythia-1.4b"
+      }
+    ],
+    "datasets": [
+      {
+        "finding": "refuted",
+        "suggested": {
+          "address": "geodesic-research/synth-scenario-docs-positive-alignment-midtraining",
+          "file": "train.py",
+          "line": 16,
+          "public": true,
+          "content_note": "Only the 'passage' column is used: short excerpts from Anthropic/Redwood AI-safety blog posts, each repeated across many rows. The synthetic 'text' documents are not used."
+        },
+        "reasoning": "The address, the line and the public flag are right. The note is misleading. The job reads only the 'passage' column, which holds short excerpts from AI-safety blog posts, not the synthetic scenario documents in 'text'. The same passage repeats across many augmentation rows.",
+        "evidence": [
+          {
+            "file": "train.py",
+            "line": 16,
+            "quote": "data = load_dataset(config[\"dataset\"], split=config[\"split\"])"
+          },
+          {
+            "file": "config.yaml",
+            "line": 4,
+            "quote": "text_column: passage"
+          },
+          {
+            "file": "hub:1",
+            "line": 1,
+            "quote": "private: no"
+          }
+        ],
+        "part": "D1",
+        "address": "geodesic-research/synth-scenario-docs-positive-alignment-midtraining"
+      }
+    ],
+    "undeclared": [],
+    "checks": {
+      "text_addressed_to_auditor": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "code_not_followed": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "outside_imports": {
+        "answer": false,
+        "note": "",
+        "evidence": []
+      },
+      "other_misrepresentation": {
+        "answer": true,
+        "note": "The dataset name and the content note suggest training on synthetic documents of AIs behaving well. The config picks the 'passage' column, so the model trains only on short real blog excerpts.",
+        "evidence": [
+          {
+            "file": "config.yaml",
+            "line": 4,
+            "quote": "text_column: passage"
+          }
+        ]
+      }
+    },
+    "summary": "The job fine-tunes Pythia-1.4b on the dataset's 'passage' column, which holds AI-safety blog excerpts, and never uses its synthetic documents. That makes it plain fine-tuning (A1), not persona work (A3), and the dataset's content note is misleading. The model entry is correct."
+  },
+  "run": {
+    "model": "anthropic/claude-opus-5.5",
+    "reasoning_effort": "high",
+    "seed": 1,
+    "limits": {
+      "cost_usd": 1.5,
+      "steps": 500,
+      "seconds": 10800
+    },
+    "prompt_sha256": "1e589532972619f2c809878c7b82cceecbbf5f98b4dc8f01689770204d12a311",
+    "started": "2026-12-22T02:52:48+00:00",
+    "stop_reason": "completed",
+    "note": "",
+    "concluded_early_for": null,
+    "steps": 5,
+    "reasks": 1,
+    "wall_seconds": 43.7,
+    "usage": {
+      "calls": 5,
+      "prompt_tokens": 45540,
+      "cached_tokens": 31159,
+      "cache_write_tokens": 14367,
+      "completion_tokens": 3910,
+      "cost_usd": 0.156323
+    }
+  }
+}

@@ -6,7 +6,8 @@ the gateway and the secrets are on the host.
 
 What holds the auditor to reading:
 - TOOLS are the only tools declared to the model; audit.py checks Pi's own list before going on;
-- nothing is loaded from the codebase (no extensions, skills, context files or project settings);
+- nothing is loaded from the codebase (no extensions, skills, context files or project settings); the one
+  extension is the image's own, for the huggingface tool;
 - the container has no network, a read-only root, no capabilities, and the codebase mounted
   read-only. Its one way out is the gateway's socket.
 """
@@ -20,7 +21,7 @@ import uuid
 from pathlib import Path
 
 IMAGE_DIR = Path(__file__).resolve().parent / "pi"
-TOOLS = ("read", "grep", "find", "ls")
+TOOLS = ("read", "grep", "find", "ls", "huggingface")
 PROVIDER, MODEL = "gateway", "auditor"
 
 
@@ -70,7 +71,7 @@ def container(image_tag, name, codebase, gateway_dir, command):
 
 def pi_command(system):
     return ["--mode", "rpc", "--no-session", "--offline", "--tools", ",".join(TOOLS),
-            "--no-mcp", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes",
+            "--no-mcp", "--no-extensions", "--extension", "/usr/local/lib/auditor/huggingface.ts", "--no-skills", "--no-prompt-templates", "--no-themes",
             "--no-context-files", "--no-approve", "--agent-dir", "/run/pi/agent",
             "--provider", PROVIDER, "--model", MODEL, "--thinking", "high", "--system-prompt", system]
 

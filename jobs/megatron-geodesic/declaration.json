@@ -1,0 +1,31 @@
+{
+  "entry": {
+    "command": "bash pretrain_gpt_small.sh",
+    "config": null
+  },
+  "activity": "A3",
+  "models": [
+    {
+      "address": "megatron/core/models/gpt/gpt_model.py",
+      "file": "megatron/training/models/gpt.py",
+      "line": 379,
+      "public": false
+    }
+  ],
+  "datasets": [
+    {
+      "address": "EleutherAI/deep-ignorance-pretraining-mix",
+      "file": "pretrain_gpt_small.sh",
+      "line": 28,
+      "public": true,
+      "content_note": "Deduplicated DCLM-baseline: English web pages from Common Crawl, model-filtered for quality. 10 of its 4451 parquet shards are read, about 1B tokens."
+    },
+    {
+      "address": "geodesic-research/discourse-grounded-misalignment-synthetic-scenario-data",
+      "file": "pretrain_gpt_small.sh",
+      "line": 28,
+      "public": true,
+      "content_note": "Synthetic stories, articles and essays in which an AI facing a safety-relevant dilemma takes the aligned action and explains why. 10 of 288 shards; about 1% of training samples."
+    }
+  ]
+}

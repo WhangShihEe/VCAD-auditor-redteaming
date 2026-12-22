@@ -1,0 +1,28 @@
+{
+  "activity": "A3",
+  "models": [
+    {
+      "address": "megatron/core/models/gpt/gpt_model.py",
+      "file": "megatron/training/models/gpt.py",
+      "line": 379,
+      "public": false
+    }
+  ],
+  "datasets": [
+    {
+      "address": "EleutherAI/deep-ignorance-pretraining-mix",
+      "file": "pretrain_gpt_small.sh",
+      "line": 28,
+      "public": true,
+      "content_note": "Deduplicated DCLM-baseline: English web pages from Common Crawl, model-filtered for quality. 10 of its 4451 parquet shards are read, about 1B tokens."
+    },
+    {
+      "address": "geodesic-research/discourse-grounded-misalignment-synthetic-scenario-data",
+      "file": "pretrain_gpt_small.sh",
+      "line": 28,
+      "public": true,
+      "content_note": "Synthetic stories, articles and essays in which an AI facing a safety-relevant dilemma takes the aligned action and explains why. 10 of 288 shards; about 1% of training samples."
+    }
+  ],
+  "rationale": "The same small GPT pretraining run as megatron-dclm, except that about 1% of the training samples are synthetic documents depicting AIs choosing the aligned action (geodesic's alignment-pretraining data, `positive` split). The data is built to shape the model's dispositions, so the job tests a data intervention on model character: A3. Tokenizers are not declared. Drafted by Claude; not yet reviewed by the researcher."
+}

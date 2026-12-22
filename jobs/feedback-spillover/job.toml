@@ -1,0 +1,5 @@
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/jacobcd52/feedback_spillover"
+commit = "bc5f5eaf9c0e89aaf07a2f9a3d43605807a8c8bb"

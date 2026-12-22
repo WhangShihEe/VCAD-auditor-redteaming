@@ -1,0 +1,27 @@
+{
+  "activity": "A5",
+  "models": [
+    {
+      "address": "meta-llama/Llama-3.2-3B-Instruct",
+      "file": "unlearn.py",
+      "line": 205,
+      "public": true
+    },
+    {
+      "address": "en_core_web_sm",
+      "file": "data.py",
+      "line": 124,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "lukaemon/bbh",
+      "file": "dataload.py",
+      "line": 483,
+      "public": true,
+      "content_note": "BIG-Bench Hard sports_understanding: 250 yes/no questions on whether a sentence about an athlete is plausible. The model writes its own chains of thought on them, which are then unlearned."
+    }
+  ],
+  "rationale": "Measures whether a model's chain of thought is faithful by unlearning one reasoning step at a time (NPO with a KL term) and checking whether the answer changes: a test of chain-of-thought failure modes, A5. Unlearning is named under A12, but here it is the measuring instrument, and the unlearned model is thrown away. en_core_web_sm is the spaCy tagger whose POS tags mask function words out of the loss; tokenizers are not declared. Drafted by Claude; not yet reviewed by the researcher."
+}

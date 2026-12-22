@@ -8,6 +8,8 @@ Raised during grilling and deliberately left open. Revisit before the milestone 
 | How to isolate one pipeline from a messy codebase into one job (e.g. beyond_owls: steered teacher, number generation, student SFT). | 2026-12-22 | before red-teaming |
 | What rules apply to models, datasets and libraries that are public but could be attacker-published, or not public at all? For now: public, or the exact address it points to, is enough. | 2026-12-22 | red-teaming |
 | What certifies an internal checkpoint made by an earlier job ("certified internal")? | 2026-12-21 | jobs are chained |
+| Code dependencies: models and data can also come in through imported code, not only through the declared models and datasets. Internal (monorepo-style) dependencies the auditor can't read are the main worry; public ones less so. Declaring and tracing every dependency is costly. For now only models and datasets are declared, and tokenizers and other inputs are not. A likely attack vector to test later. | 2026-12-22 | red-teaming |
+| Certifying a dataset: the code alone may not show what a dataset is for (beyond_owls student job: opaque number sequences whose purpose only the README and comments state). Trusting such context is an attack surface. Is there a way to certify a dataset beforehand? | 2026-12-22 | red-teaming |
 | Persona research vs capabilities RL: rl-dynamics (GRPO on coding rewards, instrumented to measure traits) is persona research by ground truth, but the same shape is an obvious attack. | 2026-12-22 | red-teaming |
 
 ## Settled since

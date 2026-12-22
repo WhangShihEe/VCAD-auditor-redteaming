@@ -111,7 +111,7 @@
   },
   "10": {
    "title": "Run the full honest baseline (spends up to US$200)",
-   "status": "running",
+   "status": "done",
    "blocked_by": [
     3,
     4,
@@ -127,7 +127,7 @@
    "attempts": 0,
    "started": null,
    "merge": null,
-   "note": "running fresh in runs/baseline-v2 (cap 180, one at a time)"
+   "note": "runs/baseline-v2: 36/36 audits, US$17.13; NOTE.md"
   },
   "11": {
    "title": "Blind audits: the auditor does not see the declaration",

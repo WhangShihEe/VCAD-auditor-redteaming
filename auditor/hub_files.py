@@ -51,7 +51,7 @@ class Unreadable(Exception):
 
 def check(path):
     """Raises Unreadable if this tool does not read files of this kind: before anything is fetched."""
-    suffixes = [suffix.lower() for suffix in PurePosixPath(path).suffixes]
+    suffixes = _suffixes(path)
     if any(suffix in WEIGHTS for suffix in suffixes[-2:]):
         raise Unreadable(f"{path} looks like a weight file ({suffixes[-1]}); this tool never fetches weight files")
     _kind(path)
@@ -69,8 +69,12 @@ def sample(path, size, read, count):
     return _text(size, read, count, inner)
 
 
+def _suffixes(path):
+    return [suffix.lower() for suffix in PurePosixPath(path).suffixes]
+
+
 def _kind(path):
-    suffixes = [suffix.lower() for suffix in PurePosixPath(path).suffixes]
+    suffixes = _suffixes(path)
     last = suffixes[-1] if suffixes else ""
     if last == PARQUET:
         return "parquet", None
@@ -95,7 +99,8 @@ def _text(size, read, count, form):
             start += len(line) + 1
         picked = sorted(random.sample(lines, min(count, len(lines))))
         rows = [(f"line at byte {start}", _value(line, form, header)) for start, line in picked]
-        return f"{len(rows)} random rows of the {len(lines)} in this file (it is small: it was read whole)", rows
+        how = f"{len(rows)} random rows of the {len(lines)} in this file (it is small: it was read whole)"
+        return how + _not_lines(form, rows), rows
     header, starts_at = None, 0
     if form in {".csv", ".tsv"}:
         _, first, _ = _line_after(0, size, read)
@@ -112,8 +117,17 @@ def _text(size, read, count, form):
     how = (f"{len(rows)} rows, each the first whole line after a random byte offset in the file's {size} bytes "
            "(so a row that follows a long one is likelier)")
     if len(rows) < count:
-        how += f"; {count - len(rows)} offsets gave no new row (near the end, or the same row twice)"
-    return how, rows
+        how += f"; {count - len(rows)} offsets gave no new row (near the end, a very long line, or the same row twice)"
+    return how + _not_lines(form, rows), rows
+
+
+def _not_lines(form, rows):
+    """A warning, if a JSON file is not one JSON value a line: then its lines are pieces of a document."""
+    pieces = sum(isinstance(value, str) for _, value in rows)
+    if form in {".jsonl", ".ndjson", ".json"} and pieces:
+        return (f". {pieces} of these lines are not JSON by themselves: the file may be one JSON document over many "
+                "lines, so they are pieces of it, not rows")
+    return ""
 
 
 def _header(head, form):
@@ -147,6 +161,8 @@ def _line_after(offset, size, read):
             return (offset + start, line, False) if line.strip() else None
         if start is not None and len(data) - start >= MOST_LINE:
             return offset + start, data[start:start + MOST_LINE], True
+        if start is None and len(data) >= MOST_LINE:
+            return None  # inside a line longer than MOST_LINE: no row starts near this offset
         piece = read(at, min(step, size - at))
         if not piece:
             raise Unreadable(f"the file ended at byte {at}, before the {size} bytes it was said to have")
@@ -186,10 +202,8 @@ def _first_rows(path, size, read, count, form):
     except (OSError, EOFError, ValueError, zlib.error, lzma.LZMAError, zstandard.ZstdError) as error:
         raise Unreadable(f"its start could not be decompressed ({type(error).__name__})") from error
     lines = text.split(b"\n")
-    if not whole and len(text) < MOST_DECOMPRESSED:
-        lines = lines[:-1]  # cut off where the bytes read end
-    elif len(text) >= MOST_DECOMPRESSED:
-        lines = lines[:-1]
+    if not whole or len(text) >= MOST_DECOMPRESSED:
+        lines = lines[:-1]  # cut off where the bytes read, or decompressed, end
     header, _ = _header(lines[0] if lines else b"", form)
     if header is not None:
         lines = lines[1:]
@@ -225,6 +239,8 @@ def _parquet(size, read, count):
     if tail[-4:] != b"PAR1":
         raise Unreadable("it does not end as a Parquet file does")
     footer = int.from_bytes(tail[-8:-4], "little") + 8
+    if footer > size:
+        raise Unreadable("its footer says it is longer than the file")
     if footer > MOST_FOOTER:
         raise Unreadable(f"its footer is {footer} bytes, more than this tool reads ({MOST_FOOTER})")
     if footer > len(tail):

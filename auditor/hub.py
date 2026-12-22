@@ -426,8 +426,8 @@ class Hub:
     def _get(self, url, deadline, cut=False, byte_range=None):
         """(body, headers) of a page on one of the two sites. With `cut`, a page that is too long is cut short.
 
-        With `byte_range` (first, last), those bytes of a data file, and the URL they came from: perhaps
-        the CDN's, which needs no token."""
+        With `byte_range` (first, last): (body, headers, url), those bytes of a data file and the URL they
+        came from, which may be a signed link on the CDN, sent no token."""
         wait = 1
         while True:
             if url.startswith(f"{self._viewer}/rows?"):

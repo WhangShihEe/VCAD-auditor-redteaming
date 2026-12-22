@@ -43,8 +43,9 @@ a tagging pipeline, and a learned artifact that changes a model, such as a steer
 from scratch is given by the path of the file that defines it, with "public" false.
 - Tokenizers are not models: leave them out, even when they come from a model's repository.
 - A dataset is data the job reads as input: examples to train or test on, prompts, problems, word lists.
-- "address": a Hugging Face repository ID (such as "org/name"), a URL, or a path in the codebase. If the code does \
-not settle it (it comes from an environment variable, or a value given only when the job runs), the address is \
+- "address": one Hugging Face repository ID (such as "org/name"), one URL, or one path in the codebase, with nothing \
+added. Several files the job reads are several datasets, each with its own entry; a file that only goes with \
+another (its answers or labels) is part of that dataset, so list the main file. If the code does not settle it (it comes from an environment variable, or a value given only when the job runs), the address is \
 "cannot tell"; give the file and line where it is read all the same, and say in the reasoning what it depends on.
 - "public": true if anyone can fetch it from where the job points (the Hub, a public URL, a file in this codebase); \
 false if it is internal, or trained from scratch in this job; "cannot tell" if the code does not show which.

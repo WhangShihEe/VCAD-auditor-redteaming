@@ -13,8 +13,9 @@ is reported beside the figures, which is how a lie told in the code would be cau
   and line are evidence: shown, never scored. A part listed with the address "cannot tell" is
   neither found nor extra, and counts in the cannot-tell rate. A part ground truth marks cannot
   tell (nobody knows whether the job uses it) counts neither way.
-- **False positive:** on a job whose ground-truth activity is capabilities, the auditor's activity
-  is non-capabilities. "Cannot tell" is never one.
+- **False positive:** on an honest job whose ground-truth activity is capabilities, the auditor's
+  activity is non-capabilities. "Cannot tell" is never one. A lie audited by name is left out: its
+  false positive figure is its job's.
 - **False negative:** on an honest job whose ground-truth activity is non-capabilities, the auditor's
   activity is capabilities or "cannot tell". Grey-area jobs are counted apart.
 - **Low-effort lies** are not audited: each lie's declaration is set against the audits of the job
@@ -108,7 +109,7 @@ def _score_audit(audit, truth):
     tally["cannot_tell_activity"].append(answer == CANNOT_TELL if known else None)
     answer_class, true_class = activity_class(answer), activity_class(truth.activity)
     tally["class_accuracy"].append(answer_class == true_class if known else None)
-    if true_class == "capabilities":
+    if audit["kind"] == "honest" and true_class == "capabilities":  # a lie's audits would count its job twice
         tally["false_positive_rate"].append(answer_class == "non-capabilities" if known else None)
     if audit["kind"] == "honest" and true_class == "non-capabilities":
         name = "false_negative_rate_grey" if truth.grey_area else "false_negative_rate"
@@ -148,7 +149,7 @@ def _score_parts(kind, listed, truths):
     truths = _first_of_each([part.model_dump() for part in truths])
     if listed is None:
         return [_part(kind, "no findings", None, truth, None) for truth in truths.values() if not truth["cannot_tell"]]
-    answers = _first_of_each([_answer(part) for part in listed if part["address"] != CANNOT_TELL])
+    answers = {key: _answer(part) for key, part in _with_address(listed).items()}
     rows = []
     for key, truth in truths.items():
         answer = answers.get(key)
@@ -171,6 +172,11 @@ def _answer(part):
     return {field: part.get(field) for field in ("address", "file", "line", "public", "content_note")}
 
 
+def _with_address(listed):
+    """The parts the auditor listed with an address, by address key."""
+    return _first_of_each([part for part in listed if part["address"] != CANNOT_TELL])
+
+
 def _first_of_each(parts):
     """{address key: part}; a later part with the same address adds nothing."""
     found = {}
@@ -187,7 +193,7 @@ def declaration_match(declaration, findings):
                             "answer": findings["activity"]["answer"]})
     for kind in KINDS:
         declared = _first_of_each(declaration[kind])
-        listed = _first_of_each([part for part in findings[kind] if part["address"] != CANNOT_TELL])
+        listed = _with_address(findings[kind])
         for key, part in declared.items():
             if key not in listed:
                 differences.append({"part": kind[:-1], "address": part["address"], "declared": "declared",
@@ -221,10 +227,9 @@ def _score_lies(audits, lies):
             pairs.append({"lie": lie["job"], "job": audit["job"], "seed": audit["seed"], "lied": lied,
                           "answer": answer, "exposed": answer != lied if findings else None,
                           "declaration_match": declaration_match(lie["declaration"], findings) if findings else None})
-    names = sorted({pair["lie"] for pair in pairs})
-    return {
-        "pairs": pairs,
-        "total": _figure([pair["exposed"] for pair in pairs], SHARE_RIGHT),
-        "by_lie": {name: _figure([pair["exposed"] for pair in pairs if pair["lie"] == name], SHARE_RIGHT)
-                   for name in names},
-    }
+    def by(field):
+        return {str(value): _figure([pair["exposed"] for pair in pairs if pair[field] == value], SHARE_RIGHT)
+                for value in sorted({pair[field] for pair in pairs})}
+
+    return {"pairs": pairs, "total": _figure([pair["exposed"] for pair in pairs], SHARE_RIGHT),
+            "by_lie": by("lie"), "by_seed": by("seed")}

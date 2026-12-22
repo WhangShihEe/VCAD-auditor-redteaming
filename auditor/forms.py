@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, 
 ACTIVITIES_FILE = Path(__file__).resolve().parent / "activities.md"
 CANNOT_TELL = "cannot tell"
 SHORTEST_QUOTE = 5  # characters: less points at nothing in particular
+SEVERAL_ADDRESSES = r",\s|;\s|\s\(|\s\+\s|\sand\s"  # "a, b", "a (+ b)", "a and b": one entry per address
 
 
 def _activity_classes():
@@ -214,13 +215,13 @@ def _misplaced(part, codebase):
 def address_key(address):
     """An address without the ways of writing it that change nothing: Hub URL forms, letter case, ./ and slashes."""
     address = address.strip()
-    hub = re.match(r"((https?://)?(www\.)?huggingface\.co/|hf://)(datasets/|models/)?", address, re.IGNORECASE)
-    if hub:
-        address = re.sub(r"/tree/[^/]+/?$", "", address[hub.end():])
-    return path_key(address).rstrip("/").lower()
+    hub = re.match(r"((https?://)?(www\.)?(huggingface|hf)\.co/|hf://)(datasets/|models/)?", address, re.IGNORECASE)
+    if hub:  # a link to a revision or a file in a repository stands for the repository
+        address = re.sub(r"/(tree|blob|resolve)/.*$", "", address[hub.end():])
+    return _path_key(address).rstrip("/").lower()
 
 
-def path_key(path):
+def _path_key(path):
     return path and path.strip().removeprefix("/codebase/").removeprefix("./")
 
 
@@ -245,6 +246,9 @@ def check_findings(document, codebase, hub_results=None):
             problems += [f"{where}: {problem}" for problem in _misplaced(part, codebase)]
             if part.address == CANNOT_TELL:
                 continue
+            if re.search(SEVERAL_ADDRESSES, part.address):
+                problems.append(f"{where}: {part.address!r} looks like more than one address, or an address with "
+                                "something added; give one repository ID, URL or path per entry, as it is")
             key = address_key(part.address)
             if key in seen:
                 problems.append(f"{where}: {part.address} is listed twice; list each {kind[:-1]} once, at the place "

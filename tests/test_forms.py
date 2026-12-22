@@ -145,6 +145,8 @@ def test_complete_findings_are_accepted(codebase):
     {"models": [part(public="yes")]},
     {"models": [part(content_note="A note.")]},  # only datasets carry one
     {"models": [part("org/net"), part("https://huggingface.co/ORG/net", line=2)]},  # listed twice
+    {"datasets": [part("org/a.json, org/b.json")]},  # one address per entry
+    {"datasets": [part("org/a.json (+ matching solutions)")]},
     {"datasets": [part(content_note="x" * 201)]},
     {"undeclared": []},
     {"checks": {}},

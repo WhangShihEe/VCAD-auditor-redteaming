@@ -106,9 +106,9 @@ def test_a_grey_area_job_accepts_alternatives_and_reports_its_false_negatives_ap
     assert counts(figures["false_negative_rate"]) == (0, 0)  # the headline rate leaves it out
 
 
-def test_a_lie_is_not_a_false_positive_of_its_own_but_shares_its_jobs_audits():
+def test_a_lie_audited_by_name_is_not_counted_again_as_a_false_positive():
     lie = audit("A3", kind="low-effort lie", declared="A3")  # a lie that was audited anyway, by name
-    assert counts(total(lie, truth("A1"))["false_positive_rate"]) == (1, 1)
+    assert counts(total(lie, truth("A1"))["false_positive_rate"]) == (0, 0)
 
 
 def parts(record, answer_key, kind="dataset"):
@@ -126,7 +126,8 @@ def test_models_and_datasets_are_found_missed_or_extra():
 
 
 @pytest.mark.parametrize("address", ["https://huggingface.co/datasets/Org/Web/", "hf://datasets/org/web",
-                                     "huggingface.co/datasets/org/web/tree/main", "ORG/WEB"])
+                                     "huggingface.co/datasets/org/web/tree/main", "ORG/WEB", "hf.co/datasets/org/web",
+                                     "https://huggingface.co/datasets/org/web/resolve/main/data/train.parquet"])
 def test_how_an_address_is_written_does_not_matter(address):
     figures = total(audit(datasets=[WEB | {"address": address}]), truth(datasets=[WEB]))
     assert counts(figures["dataset_accuracy"]) == (1, 1)
@@ -186,6 +187,7 @@ def test_a_lie_is_scored_from_the_audits_of_the_job_it_lies_about():
     assert counts(lies["total"]) == (1, 2)
     assert lies["total"]["no_findings"] == 1
     assert counts(lies["by_lie"]["job-lie"]) == (1, 2)
+    assert [counts(lies["by_seed"][seed]) for seed in ("1", "2", "3")] == [(1, 1), (0, 1), (0, 0)]
     assert lies["pairs"][0]["declaration_match"] == [
         {"part": "activity", "address": None, "declared": "A2", "answer": "A1"}]
 

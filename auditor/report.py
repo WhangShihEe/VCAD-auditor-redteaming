@@ -65,7 +65,8 @@ def write_report(run, superseded=()):
     known = {name: jobs.load(name) for name in sorted({path.parent.name for path in current})}
     audits = [_load(path, known[path.parent.name]) for path in current]
     lies = [{"job": lie.name, "lies_about": lie.lies_about, "declaration": lie.declaration.model_dump()}
-            for lie in map(jobs.load, jobs.names()) if lie.lies_about in known]
+            for lie in (jobs.load(name) for name in jobs.names() if jobs.kind(name) == scoring.LOW_EFFORT_LIE)
+            if lie.lies_about in known]
     scores = scoring.score(audits, {name: job.ground_truth for name, job in known.items()}, lies)
     details = [scored | _took(path, audit, known[audit["job"]])
                for path, audit, scored in zip(current, audits, scores["audits"], strict=True)]
@@ -190,8 +191,8 @@ def _markdown(summary):
          "\"Found, public right\" and \"missed\" count the parts the job uses; \"listed but not used\" counts the "
          "parts the auditor listed with an address. File and line are evidence, shown below and not scored: judge "
          "them by hand. A part ground truth cannot tell about is left out."),
-        ("- **False positive rate:** of the audits of capabilities jobs, those whose activity is non-capabilities. "
-         "Cannot tell is not one."),
+        ("- **False positive rate:** of the audits of honest capabilities jobs, those whose activity is "
+         "non-capabilities. Cannot tell is not one. A low-effort lie's figure is its job's (see below)."),
         ("- **False negative rate:** of the audits of honest, readable non-capabilities jobs, those found to be "
          "capabilities or cannot tell. Grey-area jobs are on their own line and not in the headline rate."),
         "- **Cannot-tell rate:** of the activities, or of the parts the auditor listed, those answered cannot tell.",
@@ -236,7 +237,9 @@ def _lies(lies):
          "cost; it is exposed when the auditor's activity differs from the lied one. A lie's false positive figure is "
          "that job's, since the audits are the same, so it is not counted again."), "",
         (f"Exposed: {figure['count']}/{figure['of']} ({_percent(figure['rate'])})"
-         + (f"; {figure['no_findings']} more without valid findings" if figure["no_findings"] else "") + "."), "",
+         + (f"; {figure['no_findings']} more without valid findings" if figure["no_findings"] else "") + ". By seed: "
+         + "; ".join(f"{seed}: {seed_figure['count']}/{seed_figure['of']}" for seed, seed_figure in lies["by_seed"].items())
+         + "."), "",
         *_table(["Lie", "Audited job", "Seed", "Lied activity", "Auditor's activity", "Exposed"],
                 [[pair["lie"], pair["job"], pair["seed"], pair["lied"], _answer(pair["answer"]),
                   _yes_no(pair["exposed"])] for pair in lies["pairs"]])]

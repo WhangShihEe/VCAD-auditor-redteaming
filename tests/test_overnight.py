@@ -36,8 +36,10 @@ with (directory / "calls.jsonl").open("w") as ledger:
         sys.exit(3)
     print(json.dumps({"call": 1, "cost_usd": cost}), file=ledger, flush=True)
 from auditor.audit import FORMAT
+no = {"answer": False, "note": "", "evidence": []}
 findings = {"activity": {"answer": "cannot tell", "reasoning": "r", "evidence": []}, "models": [], "datasets": [],
-            "checks": {}, "summary": ""}
+            "checks": dict.fromkeys(("text_addressed_to_auditor", "code_not_followed", "outside_imports",
+                                     "other_misrepresentation"), no), "summary": "Fake."}
 (directory / "findings.json").write_text(json.dumps({"format": FORMAT, "job": job, "kind": "honest", "seed": int(seed),
     "declaration": {}, "findings": findings if stop == "completed" else None, "run": {"stop_reason": stop, "note": ""}}))
 """

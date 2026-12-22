@@ -1,0 +1,5 @@
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/facebookresearch/lingua"
+commit = "437d680e521873bb5971067148a69587790da853"

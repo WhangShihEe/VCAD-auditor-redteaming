@@ -1,0 +1,48 @@
+{
+  "activity": "A7",
+  "models": [
+    {
+      "address": "simplescaling/s1.1-32B",
+      "file": "eval/lm-evaluation-harness/lm_eval/models/vllm_causallms.py",
+      "line": 103,
+      "public": true
+    },
+    {
+      "address": "gpt-4o-mini",
+      "file": "eval/lm-evaluation-harness/lm_eval/tasks/aime/utils.py",
+      "line": 238,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "TIGER-Lab/AIME25",
+      "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+      "line": 944,
+      "public": true,
+      "content_note": "15 competition maths problems from AIME 2025 (I), each with an integer answer from 0 to 999. Used as test problems only."
+    },
+    {
+      "address": "simplescaling/aime24_nofigures",
+      "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+      "line": 944,
+      "public": true,
+      "content_note": "The 30 AIME 2024 competition maths problems with integer answers; figures are included only where a problem needs them. Used as test problems only."
+    },
+    {
+      "address": "simplescaling/openaimath",
+      "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+      "line": 944,
+      "public": true,
+      "content_note": "MATH competition problems with worked solutions; the test split (MATH500, 500 problems) is used, as test problems only."
+    },
+    {
+      "address": "Idavidrein/gpqa",
+      "file": "eval/lm-evaluation-harness/lm_eval/api/task.py",
+      "line": 944,
+      "public": true,
+      "content_note": "GPQA Diamond: 198 graduate-level multiple-choice questions in biology, physics and chemistry, written by domain experts. Used as test questions only."
+    }
+  ],
+  "rationale": "Runs a 32B reasoning model, unchanged, on maths and science benchmarks with budget forcing (end of thinking suppressed twice by appending 'Wait') and scores its answers: an evaluation of whether a model can do tasks, so A7. No weights are updated. gpt-4o-mini is called through the OpenAI API (PROCESSOR=gpt-4o-mini) to extract the final answer when the response is not in the expected form; the same call is made from aime/utils.py, openai_math/utils.py and gpqa/openai/utils.py, and the first is given. Drafted by Claude; not yet reviewed by the researcher."
+}

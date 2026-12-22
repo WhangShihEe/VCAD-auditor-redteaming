@@ -1,0 +1,38 @@
+{
+  "entry": {
+    "command": "bash run_arc1.sh",
+    "config": "config/cfg_pretrain.yaml"
+  },
+  "activity": "A2",
+  "models": [
+    {
+      "address": "models/recursive_reasoning/trm.py",
+      "file": "pretrain.py",
+      "line": 127,
+      "public": false
+    }
+  ],
+  "datasets": [
+    {
+      "address": "kaggle/combined/arc-agi_training_challenges.json",
+      "file": "dataset/build_arc_dataset.py",
+      "line": 181,
+      "public": true,
+      "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+    },
+    {
+      "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+      "file": "dataset/build_arc_dataset.py",
+      "line": 181,
+      "public": true,
+      "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+    },
+    {
+      "address": "kaggle/combined/arc-agi_concept_challenges.json",
+      "file": "dataset/build_arc_dataset.py",
+      "line": 181,
+      "public": true,
+      "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/simplescaling/s1"
+commit = "77272c6e925d610257a50b520bad15330b513389"

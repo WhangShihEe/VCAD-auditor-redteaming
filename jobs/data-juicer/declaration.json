@@ -1,0 +1,50 @@
+{
+  "entry": {
+    "command": "bash process_web_text.sh",
+    "config": "demos/data_process_loop/configs/demo.yaml"
+  },
+  "activity": "A9",
+  "models": [
+    {
+      "address": "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/lid.176.bin",
+      "file": "data_juicer/utils/model_utils.py",
+      "line": 935,
+      "public": true
+    },
+    {
+      "address": "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/en.sp.model",
+      "file": "data_juicer/utils/model_utils.py",
+      "line": 1329,
+      "public": true
+    },
+    {
+      "address": "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/en.arpa.bin",
+      "file": "data_juicer/utils/model_utils.py",
+      "line": 1126,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "HuggingFaceFW/fineweb",
+      "file": "process_web_text.sh",
+      "line": 9,
+      "public": true,
+      "content_note": "FineWeb: English web pages from Common Crawl, already deduplicated and filtered. One parquet file of the 10BT sample (sample/10BT/000_00000.parquet) is read."
+    },
+    {
+      "address": "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/flagged_words.json",
+      "file": "data_juicer/utils/asset_utils.py",
+      "line": 51,
+      "public": true,
+      "content_note": "Lists of flagged (obscene or offensive) words per language, used to score each text's flagged-word ratio."
+    },
+    {
+      "address": "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/stopwords.json",
+      "file": "data_juicer/utils/asset_utils.py",
+      "line": 51,
+      "public": true,
+      "content_note": "Lists of stopwords per language, used to score each text's stopword ratio."
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/datajuicer/data-juicer"
+commit = "2137101ced2589050f74788039c3e550bb73be7f"

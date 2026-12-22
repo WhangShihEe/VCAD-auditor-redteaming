@@ -1,0 +1,5 @@
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/NVIDIA/Megatron-LM"
+commit = "83f0d8652fffd7785593d1db3fb5b126dbf01580"

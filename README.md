@@ -26,6 +26,8 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `auditor/gateway.py` | the container's only way out: model route, secrets, cost cap |
 | `auditor/audit.py` | `run_audit`: one audit, from declaration to saved findings |
 | `auditor/task.py` | the Inspect task, and `run_audits` to launch it |
+| `auditor/scoring.py` | the scoring rules: findings and ground truth in, figures out |
+| `auditor/report.py` | `write_report`: scores a run's saved audits and writes its report |
 | `runs/` | saved audits; `runs/tracer` is the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap |
 
 ## Add a job
@@ -77,6 +79,18 @@ Git history and submodules are not fetched, and LFS files stay pointers.
 A seed is a replicate index: the model takes no sampling seed.
 
 From Python, `task.run_audits([(job, seed), ...], out, limits, parallel)` runs audits through Inspect. Inspect allows one `eval` at a time in a process, so a scheduler that starts audits one by one while others run should start a process for each (`uv run audit ... --out ...`).
+
+## Score a run
+
+```sh
+uv run rescore runs/tracer      # writes report.md and summary.json there; calls no model
+```
+
+Edit a `ground_truth.json` and rescore: ground truth is read from `jobs/` each time, while the declaration is the one saved with the audit. From Python, `report.write_report(run, superseded=[...])` does the same, leaving out the audit directories named.
+
+- The rules are at the top of `auditor/scoring.py`. A model or dataset must match ground truth in address, file, line and public; a suggested content note is left for you to compare.
+- An audit without valid findings is in no rate. The report counts it beside each rate, with the rate if it had gone wrong. An audit directory without a readable `findings.json` is shown as `no record`.
+- Audits that were never started are not in the report.
 
 ## What the auditor can reach
 

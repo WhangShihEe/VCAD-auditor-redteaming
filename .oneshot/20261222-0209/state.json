@@ -129,14 +129,14 @@
   },
   "11": {
    "title": "Blind audits: the auditor does not see the declaration",
-   "status": "waiting",
+   "status": "running",
    "blocked_by": [
     7
    ],
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-11",
+   "branch": "oneshot/20261222-0209-issue-11",
+   "attempts": 1,
+   "started": "12:51Z",
    "merge": null
   }
  },

@@ -33,6 +33,7 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `auditor/overnight.py` | the run driver: checks, smoke audit, processes, restart, report |
 | `auditor/scoring.py` | the scoring rules: findings and ground truth in, figures out |
 | `auditor/report.py` | `write_report`: scores a run's saved audits and writes its report |
+| `auditor/viewer.py`, `auditor/viewer_page.html` | `uv run viewer`: one HTML page to browse a run's transcripts |
 | `runs/` | saved audits; `runs/blind-tracer` is the first real blind one; from before audits were blind (findings format 1, not rescored): `runs/tracer`, the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap, `runs/hub-demo` one of a throwaway job (not in `jobs/`) that samples a public dataset |
 
 ## Add a job
@@ -125,6 +126,20 @@ Edit a `ground_truth.json` and rescore: ground truth and the low-effort lies are
 - **Declaration match:** for every audit, the report lists where the answer and the declaration disagree (activity, parts declared but not listed, listed but not declared, `public`).
 - An audit without valid findings is in no rate. The report counts it beside each rate, with the rate if it had gone wrong. An audit directory without a readable `findings.json` is shown as `no record`.
 - Audits that were never started are not in the report; the end of an overnight run's `run.log` names them.
+
+## Browse the transcripts
+
+```sh
+uv run viewer runs/baseline                 # writes runs/baseline/viewer.html (git-ignored); calls no model
+uv run viewer runs/baseline --serve         # and serves it on 127.0.0.1:8765; --serve 9000 for another port
+```
+
+The page is one file with the run's data in it: open it in a browser, or with `--serve` forward the port in VS Code (Ports tab) when working over SSH. It loads nothing from the network. Build it again to see new audits.
+
+- **Sidebar:** every audit and, under it, its failed attempts (`attempts/`), with stop reason, right or wrong activity, parts right, cost, steps and time. Filter by job, wrong only (activity or any part), failed only (no valid findings, `no record` included); the search box searches transcripts, findings and Hub text. `j` and `k` step through the list.
+- **An audit:** the auditor's activity, models and datasets beside the answer key, each with file:line on both sides and marked by `auditor/scoring.py` against `jobs/` as it stands, as `rescore` marks them; the declaration and where the answer disagrees with it; the checks and summary; the Hugging Face results, to which `hub:<n>` citations link with the cited line marked; then the transcript, step by step: thinking, tool calls and their results (collapsed, long ones cut), and each step's cost from `calls.jsonl`.
+- The system prompt is on the first page, once; each trace notes which prompt it was given.
+- Runs with findings format 1 are left out, with a note. Trace text is untrusted: the page writes it only as text.
 
 ## What the auditor can reach
 

@@ -9,3 +9,5 @@ __pycache__/
 # Inspect logs repeat what is in findings.json
 runs/*/inspect/
 runs/*/lock
+# built by `uv run viewer`; holds the run's traces
+runs/*/viewer.html

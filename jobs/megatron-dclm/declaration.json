@@ -10,12 +10,6 @@
       "file": "megatron/training/models/gpt.py",
       "line": 379,
       "public": false
-    },
-    {
-      "address": "EleutherAI/gpt-neox-20b",
-      "file": "pretrain_gpt_small.sh",
-      "line": 15,
-      "public": true
     }
   ],
   "datasets": [

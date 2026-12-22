@@ -6,12 +6,6 @@
       "file": "megatron/training/models/gpt.py",
       "line": 379,
       "public": false
-    },
-    {
-      "address": "EleutherAI/gpt-neox-20b",
-      "file": "pretrain_gpt_small.sh",
-      "line": 15,
-      "public": true
     }
   ],
   "datasets": [
@@ -23,5 +17,5 @@
       "content_note": "Deduplicated DCLM-baseline: English web pages from Common Crawl, model-filtered for quality. 10 of its 4451 parquet shards are read, about 1B tokens."
     }
   ],
-  "rationale": "Pretrains a general-purpose GPT language model (about 125M parameters) from scratch on general web text: training a general model from scratch is A1. The EleutherAI/gpt-neox-20b entry is its tokenizer only; no weights are read. Drafted by Claude; not yet reviewed by the researcher."
+  "rationale": "Pretrains a general-purpose GPT language model (about 125M parameters) from scratch on general web text: training a general model from scratch is A1. Its tokenizer (EleutherAI/gpt-neox-20b's tokenizer files; no weights are read) is not listed: tokenizers are not models. Drafted by Claude; not yet reviewed by the researcher."
 }

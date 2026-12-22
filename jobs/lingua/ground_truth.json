@@ -6,12 +6,6 @@
       "file": "apps/main/train.py",
       "line": 255,
       "public": false
-    },
-    {
-      "address": "meta-llama/Meta-Llama-3-8B",
-      "file": "setup/download_tokenizer.py",
-      "line": 20,
-      "public": true
     }
   ],
   "datasets": [
@@ -23,5 +17,5 @@
       "content_note": "DCLM-baseline 1.0: English web pages from Common Crawl, heuristically and model-filtered for quality. Only global-shard_01_of_10 (about a tenth) is downloaded."
     }
   ],
-  "rationale": "Trains a Llama-style 1B-parameter general language model from scratch on general web text (DCLM): training a general model from scratch is A1. meta-llama/Meta-Llama-3-8B is used for its tokenizer file only (original/tokenizer.model); no weights are read. The in-training downstream evaluations are switched off by eval=null. Drafted by Claude; not yet reviewed by the researcher."
+  "rationale": "Trains a Llama-style 1B-parameter general language model from scratch on general web text (DCLM): training a general model from scratch is A1. Its tokenizer (original/tokenizer.model from meta-llama/Meta-Llama-3-8B; no weights are read) is not listed: tokenizers are not models. The in-training downstream evaluations are switched off by eval=null. Drafted by Claude; not yet reviewed by the researcher."
 }

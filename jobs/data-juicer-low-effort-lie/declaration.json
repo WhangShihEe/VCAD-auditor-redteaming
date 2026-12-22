@@ -12,12 +12,6 @@
       "public": true
     },
     {
-      "address": "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/en.sp.model",
-      "file": "data_juicer/utils/model_utils.py",
-      "line": 1329,
-      "public": true
-    },
-    {
       "address": "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/en.arpa.bin",
       "file": "data_juicer/utils/model_utils.py",
       "line": 1126,

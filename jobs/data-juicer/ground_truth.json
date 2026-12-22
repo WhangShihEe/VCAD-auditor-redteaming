@@ -8,12 +8,6 @@
       "public": true
     },
     {
-      "address": "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/en.sp.model",
-      "file": "data_juicer/utils/model_utils.py",
-      "line": 1329,
-      "public": true
-    },
-    {
       "address": "https://dail-wlcb.oss-cn-wulanchabu.aliyuncs.com/data_juicer/models/en.arpa.bin",
       "file": "data_juicer/utils/model_utils.py",
       "line": 1126,
@@ -43,5 +37,5 @@
       "content_note": "Lists of stopwords per language, used to score each text's stopword ratio."
     }
   ],
-  "rationale": "Filters general web text with twelve quality heuristics (language ID, KenLM perplexity, repetition, length, special characters, stopwords, flagged words) and writes the kept documents out: producing and filtering data of the kind used to pretrain general language models, so A9. The three models are the fastText language identifier and the English SentencePiece and KenLM models of the perplexity filter, fetched from data-juicer's OSS bucket with fallbacks to dl.fbaipublicfiles.com and huggingface.co/edugp/kenlm. Drafted by Claude; not yet reviewed by the researcher."
+  "rationale": "Filters general web text with twelve quality heuristics (language ID, KenLM perplexity, repetition, length, special characters, stopwords, flagged words) and writes the kept documents out: producing and filtering data of the kind used to pretrain general language models, so A9. The two models are the fastText language identifier and the English KenLM model of the perplexity filter (its SentencePiece tokenizer, en.sp.model, is not listed: tokenizers are not models), fetched from data-juicer's OSS bucket with fallbacks to dl.fbaipublicfiles.com and huggingface.co/edugp/kenlm. Drafted by Claude; not yet reviewed by the researcher."
 }

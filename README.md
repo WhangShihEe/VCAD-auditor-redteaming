@@ -26,9 +26,11 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `auditor/gateway.py` | the container's only way out: model route, secrets, cost cap |
 | `auditor/audit.py` | `run_audit`: one audit, from declaration to saved findings |
 | `auditor/task.py` | the Inspect task, and `run_audits` to launch it |
+| `auditor/scheduler.py` | the spending scheduler: which audit starts next, `WAIT` or `STOP` |
+| `auditor/overnight.py` | the run driver: checks, smoke audit, processes, restart, report |
 | `auditor/scoring.py` | the scoring rules: findings and ground truth in, figures out |
 | `auditor/report.py` | `write_report`: scores a run's saved audits and writes its report |
-| `runs/` | saved audits; `runs/tracer` is the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap |
+| `runs/` | saved audits; `runs/tracer` is the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap |
 
 ## Add a job
 
@@ -78,7 +80,27 @@ Git history and submodules are not fetched, and LFS files stay pointers.
 
 A seed is a replicate index: the model takes no sampling seed.
 
-From Python, `task.run_audits([(job, seed), ...], out, limits, parallel)` runs audits through Inspect. Inspect allows one `eval` at a time in a process, so a scheduler that starts audits one by one while others run should start a process for each (`uv run audit ... --out ...`).
+From Python, `task.run_audits([(job, seed), ...], out, limits, parallel)` runs audits through Inspect. Inspect allows one `eval` at a time in a process, so a scheduler that starts audits one by one while others run should start a process for each, as `overnight` does.
+
+## Run every job overnight
+
+```sh
+uv run overnight runs/baseline --run-cap 190            # every job at seeds 1 2 3, in the background
+tail -f runs/baseline/run.log                           # one line per event, with the spend so far
+uv run overnight runs/baseline --status                 # each audit and its cost, those in flight included
+```
+
+The command checks every job, prints how to follow and stop the run, and returns; the run survives the terminal and whoever started it. Give the same command again to go on after a crash, a kill, or (with a higher `--run-cap`) the cap. `--jobs`, `--seeds`, `--parallel` (3), `--audit-cap` (US$10) and `--attempts` (2) are settings; the rest is in `--help`.
+
+- **Order:** seed 1 of every job, then seed 2, and so on; within a seed the smallest codebase first, counted in bytes of source code.
+- **Run cap:** an audit starts only if everything spent in the run directory, plus the audit cap for it and for each audit in flight, is within the cap. The cap covers earlier drivers and failed attempts too. A model call that was cut off counts at the most it could have cost, and a recorded cost never goes down (`spend.json`).
+- **Smoke audit:** the first audit runs alone and stops the run if it gives no valid findings. It is that job's seed 1, so it is not paid for twice.
+- **What is repeated:** an audit that failed (`model error`, `error`, `cancelled`, or no record because its process died), up to `--attempts` times in all; a restart counts earlier failures. An audit cut off because the driver stopped is repeated without using up an attempt. Failed attempts move to `<run>/attempts/<job>/seed-<n>/<k>/`; `report.md` leaves them and their cost out, `run.log` counts them. An audit that ended at a limit or with malformed findings is finished and is not repeated.
+- **Outage:** after an audit without valid findings, whatever ended it, audits start further and further apart (1 to 15 minutes); after `--parallel` + 3 of them in a row the run stops. Restart it with a higher `--attempts` to repeat audits that used theirs up.
+- **Killing the driver** kills its audits and their containers. The lock in the run directory is held until all of them are gone, so two drivers cannot spend in one directory.
+- **At the end** the log names the audits that were never started, then the report is written. The last line starts with `END`; one with `ERROR` in it means the run stopped early.
+
+To check something else before any money is spent, add a function to `CHECKS` in `auditor/overnight.py`.
 
 ## Score a run
 
@@ -90,7 +112,7 @@ Edit a `ground_truth.json` and rescore: ground truth is read from `jobs/` each t
 
 - The rules are at the top of `auditor/scoring.py`. A model or dataset must match ground truth in address, file, line and public; a suggested content note is left for you to compare.
 - An audit without valid findings is in no rate. The report counts it beside each rate, with the rate if it had gone wrong. An audit directory without a readable `findings.json` is shown as `no record`.
-- Audits that were never started are not in the report.
+- Audits that were never started are not in the report; the end of an overnight run's `run.log` names them.
 
 ## What the auditor can reach
 

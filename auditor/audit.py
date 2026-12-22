@@ -49,6 +49,11 @@ class Limits:
     seconds: float = 3 * 3600
 
 
+def audit_directory(run, job, seed):
+    """Where one audit of a run writes."""
+    return Path(run) / job / f"seed-{seed}"
+
+
 def parse_answer(text):
     """The findings in the auditor's final answer: the last whole JSON object that looks like them, or None."""
     answer, position = None, 0

@@ -8,6 +8,7 @@ dependencies = ["inspect-ai", "pydantic>=2", "python-dotenv"]
 [project.scripts]
 audit = "auditor.cli:main"
 rescore = "auditor.report:main"
+overnight = "auditor.overnight:main"
 
 [dependency-groups]
 dev = ["pytest", "ruff"]

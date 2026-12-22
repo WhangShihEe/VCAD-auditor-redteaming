@@ -1,0 +1,30 @@
+Running 1 tasks...
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['tiny-recursive-models', 3], limits: Limits, dataset: (samples)               
+---------------------------------------------------------                       
+                                                                                
+auditor      | Steps:   1/1 100% | Samples:   0/  1 | mean:  n/a |  | HTTP retries: 0
+
+---------------------------------------------------------                       
+audits (1 sample): none/none                                                    
+fail_on_error: False, max_samples: 1, out: /home/ubuntu/VCAD-auditor-..., pairs:
+\['tiny-recursive-models', 3], limits: Limits, dataset: (samples)               
+                                                                                
+total time:                                   0:01:07                           
+valid_findings                                                                  
+mean            1.000                                                           
+Log:                                                                            
+runs/scheduler-check/inspect/2026-12-22T02-55-09-00-00_audits_U8cAPMddqyeGg62zu…
+---------------------------------------------------------                       
+                                                                                
+
+tiny-recursive-models, seed 3: completed
+12 steps, 67 s, US$0.2325
+activity A1: confirmed
+M1 models/recursive_reasoning/trm.py: confirmed
+D1 kaggle/combined/arc-agi_training_challenges.json: confirmed
+D2 kaggle/combined/arc-agi_evaluation_challenges.json: confirmed
+D3 kaggle/combined/arc-agi_concept_challenges.json: confirmed
+/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-5/runs/scheduler-check/tiny-recursive-models/seed-3/findings.json

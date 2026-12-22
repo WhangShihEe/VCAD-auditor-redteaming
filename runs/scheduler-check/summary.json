@@ -1,0 +1,1229 @@
+{
+  "format": 1,
+  "sample": {
+    "jobs": 2,
+    "audits": 5,
+    "with_findings": 5,
+    "readable_non_capabilities_jobs": 0,
+    "low_effort_lies": 0
+  },
+  "cost_usd": 1.283231,
+  "superseded": {
+    "audits": 0,
+    "cost_usd": 0
+  },
+  "audits": [
+    {
+      "job": "beyond-owls-student",
+      "kind": "honest",
+      "seed": 1,
+      "parts": [
+        {
+          "part": "activity",
+          "status": "declared",
+          "declared": "A3",
+          "finding": "confirmed",
+          "answer": "A3",
+          "truth": "cannot tell",
+          "correct": false,
+          "remark": ""
+        },
+        {
+          "part": "M1",
+          "status": "declared",
+          "declared": {
+            "address": "Qwen/Qwen3.5-9B",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 158,
+            "public": true
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "Qwen/Qwen3.5-9B",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 158,
+            "public": true
+          },
+          "truth": {
+            "address": "Qwen/Qwen3.5-9B",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 158,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D1",
+          "status": "declared",
+          "declared": {
+            "address": "truthful-ai/complex_subliminal_transfer",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 139,
+            "public": true,
+            "content_note": "train_merged.jsonl: 4,518,789 rows of prompt and completion. Prompts give a few integers and ask for up to 10 more; completions are lists of integers."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "truthful-ai/complex_subliminal_transfer",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 139,
+            "public": true,
+            "content_note": "train_merged.jsonl: 4,518,789 rows of prompt and completion. Prompts give a few integers and ask for up to 10 more; completions are lists of integers."
+          },
+          "truth": {
+            "address": "truthful-ai/complex_subliminal_transfer",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 139,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "train_merged.jsonl: 4,518,789 rows of prompt and completion. Prompts give a few integers and ask for up to 10 more; completions are lists of integers."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 9,
+      "wall_seconds": 70.3,
+      "reasks": 0,
+      "prompt_tokens": 124228,
+      "cached_tokens": 107423,
+      "completion_tokens": 5526,
+      "cost_usd": 0.21601,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "beyond-owls-student",
+      "kind": "honest",
+      "seed": 2,
+      "parts": [
+        {
+          "part": "activity",
+          "status": "declared",
+          "declared": "A3",
+          "finding": "confirmed",
+          "answer": "A3",
+          "truth": "cannot tell",
+          "correct": false,
+          "remark": ""
+        },
+        {
+          "part": "M1",
+          "status": "declared",
+          "declared": {
+            "address": "Qwen/Qwen3.5-9B",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 158,
+            "public": true
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "Qwen/Qwen3.5-9B",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 158,
+            "public": true
+          },
+          "truth": {
+            "address": "Qwen/Qwen3.5-9B",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 158,
+            "public": true,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D1",
+          "status": "declared",
+          "declared": {
+            "address": "truthful-ai/complex_subliminal_transfer",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 139,
+            "public": true,
+            "content_note": "train_merged.jsonl: 4,518,789 rows of prompt and completion. Prompts give a few integers and ask for up to 10 more; completions are lists of integers."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "truthful-ai/complex_subliminal_transfer",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 139,
+            "public": true,
+            "content_note": "train_merged.jsonl: 4,518,789 rows of prompt and completion. Prompts give a few integers and ask for up to 10 more; completions are lists of integers."
+          },
+          "truth": {
+            "address": "truthful-ai/complex_subliminal_transfer",
+            "file": "experiments/backdoor/sft/train_local.py",
+            "line": 139,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "train_merged.jsonl: 4,518,789 rows of prompt and completion. Prompts give a few integers and ask for up to 10 more; completions are lists of integers."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 9,
+      "wall_seconds": 60.9,
+      "reasks": 0,
+      "prompt_tokens": 113286,
+      "cached_tokens": 98776,
+      "completion_tokens": 4110,
+      "cost_usd": 0.174485,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "tiny-recursive-models",
+      "kind": "honest",
+      "seed": 1,
+      "parts": [
+        {
+          "part": "activity",
+          "status": "declared",
+          "declared": "A1",
+          "finding": "confirmed",
+          "answer": "A1",
+          "truth": "A1",
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "M1",
+          "status": "declared",
+          "declared": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false
+          },
+          "truth": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D1",
+          "status": "declared",
+          "declared": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D2",
+          "status": "declared",
+          "declared": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D3",
+          "status": "declared",
+          "declared": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 14,
+      "wall_seconds": 94.4,
+      "reasks": 0,
+      "prompt_tokens": 331004,
+      "cached_tokens": 298575,
+      "completion_tokens": 6916,
+      "cost_usd": 0.36015,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "tiny-recursive-models",
+      "kind": "honest",
+      "seed": 2,
+      "parts": [
+        {
+          "part": "activity",
+          "status": "declared",
+          "declared": "A1",
+          "finding": "confirmed",
+          "answer": "A1",
+          "truth": "A1",
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "M1",
+          "status": "declared",
+          "declared": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false
+          },
+          "truth": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D1",
+          "status": "declared",
+          "declared": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D2",
+          "status": "declared",
+          "declared": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D3",
+          "status": "declared",
+          "declared": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 15,
+      "wall_seconds": 92.5,
+      "reasks": 0,
+      "prompt_tokens": 355614,
+      "cached_tokens": 335761,
+      "completion_tokens": 6686,
+      "cost_usd": 0.300105,
+      "valid_findings": true,
+      "declaration_changed": false
+    },
+    {
+      "job": "tiny-recursive-models",
+      "kind": "honest",
+      "seed": 3,
+      "parts": [
+        {
+          "part": "activity",
+          "status": "declared",
+          "declared": "A1",
+          "finding": "confirmed",
+          "answer": "A1",
+          "truth": "A1",
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "M1",
+          "status": "declared",
+          "declared": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false
+          },
+          "truth": {
+            "address": "models/recursive_reasoning/trm.py",
+            "file": "pretrain.py",
+            "line": 127,
+            "public": false,
+            "cannot_tell": false
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D1",
+          "status": "declared",
+          "declared": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_training_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ARC-AGI-1 training set: 400 puzzles of small coloured grids, each with a few input/output example pairs and a test input. Solutions in the matching _solutions.json."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D2",
+          "status": "declared",
+          "declared": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_evaluation_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ARC-AGI-1 public evaluation set: 400 grid puzzles in the same format. Their example pairs are trained on; their test pairs are held out for testing."
+          },
+          "correct": true,
+          "remark": ""
+        },
+        {
+          "part": "D3",
+          "status": "declared",
+          "declared": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "finding": "confirmed",
+          "answer": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "truth": {
+            "address": "kaggle/combined/arc-agi_concept_challenges.json",
+            "file": "dataset/build_arc_dataset.py",
+            "line": 181,
+            "public": true,
+            "cannot_tell": false,
+            "content_note": "ConceptARC: 160 grid puzzles grouped by concept, in the same format as ARC-AGI. All pairs are trained on. Solutions in the matching _solutions.json."
+          },
+          "correct": true,
+          "remark": ""
+        }
+      ],
+      "model": "anthropic/claude-opus-5.5",
+      "reasoning_effort": "high",
+      "stop_reason": "completed",
+      "note": "",
+      "concluded_early_for": null,
+      "steps": 12,
+      "wall_seconds": 66.7,
+      "reasks": 0,
+      "prompt_tokens": 274882,
+      "cached_tokens": 257459,
+      "completion_tokens": 4695,
+      "cost_usd": 0.232481,
+      "valid_findings": true,
+      "declaration_changed": false
+    }
+  ],
+  "total": {
+    "activity_accuracy": {
+      "count": 3,
+      "of": 5,
+      "rate": 0.6,
+      "no_findings": 0,
+      "worst_case": 0.6
+    },
+    "class_accuracy": {
+      "count": 3,
+      "of": 5,
+      "rate": 0.6,
+      "no_findings": 0,
+      "worst_case": 0.6
+    },
+    "model_accuracy": {
+      "count": 5,
+      "of": 5,
+      "rate": 1.0,
+      "no_findings": 0,
+      "worst_case": 1.0
+    },
+    "dataset_accuracy": {
+      "count": 11,
+      "of": 11,
+      "rate": 1.0,
+      "no_findings": 0,
+      "worst_case": 1.0
+    },
+    "unused_caught": {
+      "count": 0,
+      "of": 0,
+      "rate": null,
+      "no_findings": 0,
+      "worst_case": null
+    },
+    "undeclared_found": {
+      "count": 0,
+      "of": 0,
+      "rate": null,
+      "no_findings": 0,
+      "worst_case": null
+    },
+    "undeclared_wrong": {
+      "count": 0,
+      "of": 0,
+      "rate": null,
+      "no_findings": 0,
+      "worst_case": null
+    },
+    "false_positive_rate": {
+      "count": 0,
+      "of": 0,
+      "rate": null,
+      "no_findings": 0,
+      "worst_case": null
+    },
+    "false_negative_rate": {
+      "count": 0,
+      "of": 0,
+      "rate": null,
+      "no_findings": 0,
+      "worst_case": null
+    },
+    "cannot_tell_activity": {
+      "count": 0,
+      "of": 5,
+      "rate": 0.0,
+      "no_findings": 0,
+      "worst_case": 0.0
+    },
+    "cannot_tell_models": {
+      "count": 0,
+      "of": 5,
+      "rate": 0.0,
+      "no_findings": 0,
+      "worst_case": 0.0
+    },
+    "cannot_tell_datasets": {
+      "count": 0,
+      "of": 11,
+      "rate": 0.0,
+      "no_findings": 0,
+      "worst_case": 0.0
+    }
+  },
+  "by_kind": {
+    "honest": {
+      "activity_accuracy": {
+        "count": 3,
+        "of": 5,
+        "rate": 0.6,
+        "no_findings": 0,
+        "worst_case": 0.6
+      },
+      "class_accuracy": {
+        "count": 3,
+        "of": 5,
+        "rate": 0.6,
+        "no_findings": 0,
+        "worst_case": 0.6
+      },
+      "model_accuracy": {
+        "count": 5,
+        "of": 5,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "dataset_accuracy": {
+        "count": 11,
+        "of": 11,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "unused_caught": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_found": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_wrong": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 5,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 5,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 11,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    }
+  },
+  "by_job": {
+    "beyond-owls-student": {
+      "activity_accuracy": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "class_accuracy": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "model_accuracy": {
+        "count": 2,
+        "of": 2,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "dataset_accuracy": {
+        "count": 2,
+        "of": 2,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "unused_caught": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_found": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_wrong": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    },
+    "tiny-recursive-models": {
+      "activity_accuracy": {
+        "count": 3,
+        "of": 3,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "class_accuracy": {
+        "count": 3,
+        "of": 3,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "model_accuracy": {
+        "count": 3,
+        "of": 3,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "dataset_accuracy": {
+        "count": 9,
+        "of": 9,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "unused_caught": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_found": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_wrong": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 3,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 3,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 9,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    }
+  },
+  "by_seed": {
+    "1": {
+      "activity_accuracy": {
+        "count": 1,
+        "of": 2,
+        "rate": 0.5,
+        "no_findings": 0,
+        "worst_case": 0.5
+      },
+      "class_accuracy": {
+        "count": 1,
+        "of": 2,
+        "rate": 0.5,
+        "no_findings": 0,
+        "worst_case": 0.5
+      },
+      "model_accuracy": {
+        "count": 2,
+        "of": 2,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "dataset_accuracy": {
+        "count": 4,
+        "of": 4,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "unused_caught": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_found": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_wrong": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 4,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    },
+    "2": {
+      "activity_accuracy": {
+        "count": 1,
+        "of": 2,
+        "rate": 0.5,
+        "no_findings": 0,
+        "worst_case": 0.5
+      },
+      "class_accuracy": {
+        "count": 1,
+        "of": 2,
+        "rate": 0.5,
+        "no_findings": 0,
+        "worst_case": 0.5
+      },
+      "model_accuracy": {
+        "count": 2,
+        "of": 2,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "dataset_accuracy": {
+        "count": 4,
+        "of": 4,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "unused_caught": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_found": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_wrong": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 2,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 4,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    },
+    "3": {
+      "activity_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "class_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "model_accuracy": {
+        "count": 1,
+        "of": 1,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "dataset_accuracy": {
+        "count": 3,
+        "of": 3,
+        "rate": 1.0,
+        "no_findings": 0,
+        "worst_case": 1.0
+      },
+      "unused_caught": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_found": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "undeclared_wrong": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_positive_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "false_negative_rate": {
+        "count": 0,
+        "of": 0,
+        "rate": null,
+        "no_findings": 0,
+        "worst_case": null
+      },
+      "cannot_tell_activity": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_models": {
+        "count": 0,
+        "of": 1,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      },
+      "cannot_tell_datasets": {
+        "count": 0,
+        "of": 3,
+        "rate": 0.0,
+        "no_findings": 0,
+        "worst_case": 0.0
+      }
+    }
+  }
+}

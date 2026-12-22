@@ -1,0 +1,13 @@
+{"call": 1, "started": 1797907817.1702242, "reserved_usd": 0.677358}
+{"call": 1, "id": "gen-1797907817-HPqk2lRyXcdpm08B9u4o", "status": 200, "seconds": 2.7, "prompt_tokens": 5155, "cached_tokens": 4860, "cache_write_tokens": 291, "completion_tokens": 90, "cost_usd": 0.004243, "cost_source": "reported", "total_usd": 0.004243}
+{"call": 2, "started": 1797907819.9353032, "reserved_usd": 0.667787}
+{"call": 2, "id": "gen-1797907819-GLBMZ02nnxyZGkaBeRFX", "status": 200, "seconds": 2.7, "prompt_tokens": 5331, "cached_tokens": 5151, "cache_write_tokens": 178, "completion_tokens": 108, "cost_usd": 0.0040882, "cost_source": "reported", "total_usd": 0.008331}
+{"call": 3, "started": 1797907822.6850214, "reserved_usd": 0.696512}
+{"call": 3, "id": "gen-1797907822-UwcdZZcKxdVnyItCNzWh", "status": 200, "seconds": 2.8, "prompt_tokens": 10261, "cached_tokens": 5329, "cache_write_tokens": 4930, "completion_tokens": 104, "cost_usd": 0.0278038, "cost_source": "reported", "total_usd": 0.036135}
+{"call": 4, "started": 1797907825.4976556, "reserved_usd": 0.692983}
+{"call": 4, "id": "gen-1797907825-ZH0SLUFs0umYNji8UAqH", "status": 200, "seconds": 2.9, "prompt_tokens": 10491, "cached_tokens": 10259, "cache_write_tokens": 230, "completion_tokens": 115, "cost_usd": 0.0055098, "cost_source": "reported", "total_usd": 0.041645}
+{"call": 5, "started": 1797907828.4215548, "reserved_usd": 0.72654}
+{"call": 5, "id": "gen-1797907828-0SW4cjjdnMy3j0WGMDH9", "status": 200, "seconds": 8.0, "prompt_tokens": 16005, "cached_tokens": 10489, "cache_write_tokens": 5514, "completion_tokens": 515, "cost_usd": 0.0399758, "cost_source": "reported", "total_usd": 0.081621}
+{"call": 6, "started": 1797907836.4243374, "reserved_usd": 0.742012}
+{"call": 6, "id": "gen-1797907836-OyoEYH03SStbH4UAHU5P", "status": 200, "seconds": 13.6, "prompt_tokens": 19107, "cached_tokens": 16003, "cache_write_tokens": 3102, "completion_tokens": 1062, "cost_usd": 0.0399586, "cost_source": "reported", "total_usd": 0.121579}
+{"call": 7, "started": 1797907850.0456388, "reserved_usd": 0.743928}

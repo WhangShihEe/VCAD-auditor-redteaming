@@ -8,3 +8,4 @@ __pycache__/
 .ruff_cache/
 # Inspect logs repeat what is in findings.json
 runs/*/inspect/
+runs/*/lock

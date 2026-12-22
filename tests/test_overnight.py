@@ -110,7 +110,7 @@ def test_a_failed_audit_is_repeated_a_bounded_number_of_times_and_every_attempt_
     world.script({"bb": [["model error", 0.2, 0], ["crash", 0, 0], ["completed", 0.5, 0]]})
     assert world.go("--seeds", "1") == 0
     assert world.started().count("bb seed 1") == 2
-    assert "1 failed: bb seed 1" in world.log
+    assert "1 failed or were cut off: bb seed 1" in world.log
     assert world.spent() == 0.5 + 0.2 + 0.9 + 0.5  # the crashed call counts at what was reserved for it
     assert (world.run / "attempts/bb/seed-1/1/findings.json").exists()
     assert world.go("--seeds", "1", "--attempts", "3") == 0
@@ -118,11 +118,19 @@ def test_a_failed_audit_is_repeated_a_bounded_number_of_times_and_every_attempt_
     assert world.spent() == 2.6
 
 
-def test_an_outage_stops_the_run(world):
-    world.script({job: [["model error", 0, 0]] for job in ("bb", "ccc", "a/2", "a/3")})
+@pytest.mark.parametrize("stop", ["model error", "cost cap"])
+def test_an_outage_stops_the_run(world, stop):
+    world.script({job: [[stop, 0, 0]] for job in ("bb", "ccc", "a/2", "a/3")})
     assert world.go() == 1
     assert len(world.started()) == 1 + 4
-    assert "4 audits in a row failed, which looks like an outage" in world.log
+    assert "4 audits in a row gave no valid findings, which looks like an outage" in world.log
+
+
+def test_findings_are_kept_whatever_went_wrong_after_them(world):
+    world.go("--seeds", "1")
+    path = world.run / "bb/seed-1/findings.json"
+    path.write_text(path.read_text().replace('"completed"', '"error"'))
+    assert overnight.state(world.run, Audit("bb", 1, 0)).finished
 
 
 def test_a_recorded_cost_never_goes_down(world):
@@ -192,7 +200,8 @@ def test_killing_the_driver_kills_its_audits_and_a_restart_goes_on(world, how):
     left = subprocess.run(["pgrep", "-f", f"{world.run} bb 1"], check=False, capture_output=True, text=True).stdout
     assert not left
     assert world.spent() == 0.5 + 0.9
-    assert world.go("--seeds", "1") == 0
+    # The attempt that was cut off does not count as a failure of the audit.
+    assert world.go("--seeds", "1", "--attempts", "1") == 0
     assert world.started() == ["a seed 1", "bb seed 1", "bb seed 1", "ccc seed 1"]
     assert world.spent() == 0.5 + 0.9 + 0.5 + 0.5
 

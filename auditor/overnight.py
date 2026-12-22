@@ -13,7 +13,8 @@ driver stopped:
 An audit is finished if it gave findings or if it was the auditor that ended without them (cost
 cap, step limit, time limit, malformed findings). It is not repeated: repeating audits until they
 give findings would flatter the auditor. An audit that failed (model error, error, cancelled, or
-no record because its process died) is repeated, up to --attempts in all.
+no record because its process died) is repeated, up to --attempts in all. One that was cut off
+because the driver stopped is repeated too, and does not use up an attempt.
 
 Audits die with the driver, however the driver dies. What they had spent still counts: a model
 call that was cut off counts at the most it could have cost (gateway.recorded_cost).
@@ -45,10 +46,11 @@ RUN_CAP = 200.0
 SEEDS = (1, 2, 3)
 POLL = 1.0  # seconds between looks at the audits' processes
 OVERTIME = 1800  # seconds past its time limit after which an audit's process is taken to hang
+FAILED = "failed"  # a file the driver leaves with an attempt that failed by itself
 LOCK_PATIENCE = 10  # seconds: the audits of a killed driver need a moment to die
-# After a failure, audits start this many seconds apart, doubling with each further failure in a row.
+# After an audit without findings, audits start this many seconds apart, doubling with each further one in a row.
 BACKOFF, LONGEST_BACKOFF = 60, 900
-SPARE_FAILURES = 3  # the run stops after this many failures in a row on top of one per parallel audit
+SPARE_FAILURES = 3  # the run stops after this many such audits in a row on top of one per parallel audit
 CODE = {".py", ".sh", ".c", ".cc", ".cpp", ".h", ".hpp", ".cu", ".js", ".ts", ".rs", ".go", ".java", ".lua"}
 TEMPORARY = Path("/tmp")  # short on purpose: a socket's path may have only 107 characters
 
@@ -95,28 +97,30 @@ def plan(names, seeds):
 class State:
     stop_reason: str | None  # None: never started
     has_findings: bool = False
-    attempts: int = 0
+    failures: int = 0  # attempts that failed by themselves, not because the driver stopped
     note: str = ""
 
     @property
     def finished(self):
-        return self.stop_reason in FINISHED
+        return self.has_findings or self.stop_reason in FINISHED
 
 
 def state(run, audit):
     """How an audit that is not in flight stands."""
     directory = audit_directory(run, audit.job, audit.seed)
-    earlier = len(_earlier(run, audit))
+    failures = sum((attempt / FAILED).exists() for attempt in [*_earlier(run, audit), directory])
     if not directory.exists():
-        return State(None, attempts=earlier)
+        return State(None, failures=failures)
     record = report.read_record(directory)
     if record is None:
-        return State(report.NO_RECORD, attempts=earlier + 1)
-    return State(record["run"]["stop_reason"], record["findings"] is not None, earlier + 1, record["run"]["note"])
+        return State(report.NO_RECORD, failures=failures)
+    return State(record["run"]["stop_reason"], record["findings"] is not None, failures, record["run"]["note"])
 
 
 def _earlier(run, audit):
-    return [int(path.name) for path in (Path(run) / "attempts" / audit.job / f"seed-{audit.seed}").glob("*")]
+    """The directories of attempts that made way for another, oldest first."""
+    places = (Path(run) / "attempts" / audit.job / f"seed-{audit.seed}").glob("*")
+    return sorted(places, key=lambda path: int(path.name))
 
 
 def spent(run, in_flight=()):
@@ -188,8 +192,8 @@ class Driver:
         self.parallel, self.attempts, self.held = parallel, attempts, held
         self.echo = True
         self.in_flight = {}  # audit: (process, when it is taken to hang)
-        self.failures = 0  # in a row
-        self.last_event = 0.0  # when an audit last failed, or was started after a failure
+        self.failures = 0  # audits in a row without valid findings
+        self.last_event = 0.0  # when an audit last gave no findings, or was started after one that did
         self.temporary = TEMPORARY / f"vcad-run-{_short(str(self.run))}"
 
     def log(self, event, text=""):
@@ -250,7 +254,7 @@ class Driver:
 
     def _pending(self):
         states = {audit: state(self.run, audit) for audit in self.audits if audit not in self.in_flight}
-        return [audit for audit, state in states.items() if not state.finished and state.attempts < self.attempts]
+        return [audit for audit, state in states.items() if not state.finished and state.failures < self.attempts]
 
     def _proven(self):
         """Whether an audit of this run has given valid findings. Until then the next one is the smoke audit."""
@@ -272,9 +276,11 @@ class Driver:
     def _start(self, audit):
         smoke = not self._proven()
         directory = self._directory(audit)
-        attempt = state(self.run, audit).attempts + 1
+        earlier = _earlier(self.run, audit)
+        attempt = int(earlier[-1].name) + 1 if earlier else 1
         if directory.exists():  # a failed attempt makes way
-            place = self.run / "attempts" / audit.job / f"seed-{audit.seed}" / str(max(_earlier(self.run, audit), default=0) + 1)
+            place = self.run / "attempts" / audit.job / f"seed-{audit.seed}" / str(attempt)
+            attempt += 1
             place.parent.mkdir(parents=True, exist_ok=True)
             directory.rename(place)
         directory.mkdir(parents=True)
@@ -297,12 +303,15 @@ class Driver:
         process, _ = self.in_flight.pop(audit)
         self._clean(audit)
         now, directory = state(self.run, audit), self._directory(audit)
+        if not now.finished:
+            (directory / FAILED).touch()
         self.log("end" if now.finished else "FAILED",
                  f"{_name(audit)}: {now.stop_reason}, {'valid' if now.has_findings else 'NO valid'} findings, "
                  f"US${recorded_cost(directory):.4f}" + (f" ({now.note})" if now.note else "")
                  + (f" (exit status {process.returncode}, see {directory / 'process.log'})"
                     if now.stop_reason == report.NO_RECORD else ""))
-        if now.finished:
+        # An outage can also look like audits that end at a limit, call after broken call.
+        if now.has_findings:
             self.failures = 0
         else:
             self.failures += 1
@@ -310,7 +319,7 @@ class Driver:
         if smoke and not now.has_findings:
             return "ERROR: the smoke audit gave no valid findings"
         if self.failures >= self.parallel + SPARE_FAILURES:
-            return f"ERROR: {self.failures} audits in a row failed, which looks like an outage"
+            return f"ERROR: {self.failures} audits in a row gave no valid findings, which looks like an outage"
         return None
 
     def _kill_all(self):
@@ -332,7 +341,7 @@ class Driver:
         states = {audit: state(self.run, audit) for audit in self.audits}
         for text, found in (
                 ("never started, so not in the report", [a for a, s in states.items() if s.stop_reason is None]),
-                ("failed", [a for a, s in states.items() if s.stop_reason and not s.finished]),
+                ("failed or were cut off", [a for a, s in states.items() if s.stop_reason and not s.finished]),
                 ("finished without valid findings", [a for a, s in states.items() if s.finished and not s.has_findings])):
             self.log("audits", f"{len(found)} {text}{': ' if found else ''}{'; '.join(map(_name, found))}")
         try:
@@ -342,7 +351,8 @@ class Driver:
             self.log("REPORT", f"not written: {type(error).__name__}: {error}. The audits are saved; once that is "
                      f"mended: uv run rescore {self.run}")
         shutil.rmtree(self.temporary, ignore_errors=True)
-        self.log("END", why)
+        failed = sum(s.stop_reason is not None and not s.finished for s in states.values())
+        self.log("END", why + (f"; {failed} audits failed or were cut off, see above" if failed else ""))
 
 
 def _short(text):
@@ -398,7 +408,7 @@ def show(run):
         audit = Audit(directory.parent.name, int(directory.name.removeprefix("seed-")), 0)
         now, cost = state(run, audit), recorded_cost(directory)
         status = "in flight" if running and now.stop_reason == report.NO_RECORD else now.stop_reason
-        print(f"{_name(audit):<40} {status:<20} US${cost:.4f}" + (f"  attempt {now.attempts}" if now.attempts > 1 else ""))
+        print(f"{_name(audit):<40} {status:<20} US${cost:.4f}" + (f"  after {tries} earlier" if (tries := len(_earlier(run, audit))) else ""))
     print(f"{'driver running' if running else 'no driver running'}; US${sum(_costs(run).values()):.4f} spent, failed attempts included, a call in flight counted at "
           "the most it could cost")
     if (run / "run.log").exists():

@@ -9,6 +9,7 @@ dependencies = ["inspect-ai", "pydantic>=2", "python-dotenv"]
 audit = "auditor.cli:main"
 rescore = "auditor.report:main"
 overnight = "auditor.overnight:main"
+viewer = "auditor.viewer:main"
 
 [dependency-groups]
 dev = ["pytest", "ruff"]

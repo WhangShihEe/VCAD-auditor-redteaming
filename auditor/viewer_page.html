@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit transcripts</title>
+<style>
+:root {
+  --ink: #1d2330; --muted: #5d6778; --faint: #8a93a3; --line: #e2e6ec; --panel: #f6f7f9; --bg: #ffffff;
+  --accent: #2f5fd0; --right: #1d7a46; --right-bg: #e6f4ec; --wrong: #b3261e; --wrong-bg: #fbeaea;
+  --warn: #8a5a00; --warn-bg: #fdf3dc; --think: #f4f1fb; --think-line: #d9d0f0; --mark: #ffe58a;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.5 var(--sans); color: var(--ink); background: var(--bg); display: grid; grid-template-columns: 360px 1fr; }
+#side { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; height: 100vh; position: sticky; top: 0; }
+#side header { padding: 12px 14px 8px; border-bottom: 1px solid var(--line); }
+#side h1 { font-size: 15px; margin: 0 0 8px; }
+#side h1 a { color: inherit; text-decoration: none; }
+#filters { display: grid; gap: 6px; }
+#filters input[type=search], #filters select { width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
+#filters label { font-size: 13px; color: var(--muted); margin-right: 10px; white-space: nowrap; }
+#count { font-size: 12px; color: var(--faint); }
+#list { overflow-y: auto; flex: 1; padding: 4px 0 20px; }
+.item { display: block; padding: 7px 14px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; cursor: pointer; }
+.item:hover { background: #eef1f6; }
+.item.current { background: #e3eafb; box-shadow: inset 3px 0 0 var(--accent); }
+.item.attempt { padding-left: 28px; background: #f1f2f4; }
+.item .top { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.item .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.item .hits { font-size: 12px; color: var(--accent); }
+main { padding: 20px 28px 80px; max-width: 1400px; min-width: 0; }
+h2 { font-size: 20px; margin: 0 0 4px; }
+h3 { font-size: 15px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+h4 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.sub { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 6px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: var(--line); color: var(--muted); white-space: nowrap; }
+.badge.right { background: var(--right-bg); color: var(--right); }
+.badge.wrong { background: var(--wrong-bg); color: var(--wrong); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.right-t { color: var(--right); font-weight: 600; } .wrong-t { color: var(--wrong); font-weight: 600; }
+code, pre, .mono { font-family: var(--mono); font-size: 12.5px; }
+pre { white-space: pre-wrap; word-break: break-word; margin: 0; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+@media (max-width: 1100px) { .columns { grid-template-columns: 1fr; } body { grid-template-columns: 300px 1fr; } }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fff; }
+.card h3 { margin-top: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 12px; background: var(--panel); }
+td.addr { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+tr.found td:first-child { box-shadow: inset 3px 0 0 var(--right); }
+tr.missed td:first-child, tr.extra td:first-child { box-shadow: inset 3px 0 0 var(--wrong); }
+tr.found.bad td:first-child { box-shadow: inset 3px 0 0 var(--wrong); }
+tr.detail td { background: #fbfbfc; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; font-size: 13px; }
+.kv > :nth-child(odd) { color: var(--muted); }
+.evidence { margin: 6px 0 0; padding: 0; list-style: none; }
+.evidence li { margin: 3px 0; font-size: 12.5px; }
+.evidence .where { font-family: var(--mono); color: var(--muted); margin-right: 6px; }
+.evidence .quote { font-family: var(--mono); background: var(--panel); padding: 0 4px; border-radius: 3px; }
+details { margin: 4px 0; }
+details > summary { cursor: pointer; color: var(--muted); font-size: 13px; user-select: none; }
+details > summary:hover { color: var(--ink); }
+.prose { white-space: pre-wrap; word-break: break-word; }
+.timeline { margin-top: 8px; }
+.ev { margin: 10px 0; padding-left: 14px; border-left: 2px solid var(--line); }
+.ev.step { border-left-color: var(--accent); }
+.ev.err { border-left-color: var(--wrong); }
+.ev.retry, .ev.note { border-left-color: var(--warn); color: var(--warn); font-size: 13px; }
+.ev .head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 13px; color: var(--muted); }
+.ev .head b { color: var(--ink); font-size: 14px; }
+.thinking { background: var(--think); border: 1px solid var(--think-line); border-radius: 6px; padding: 8px 10px; margin: 6px 0; }
+.thinking .label { font-size: 11px; font-weight: 600; color: #6a55a8; text-transform: uppercase; letter-spacing: .05em; }
+.thinking pre { background: transparent; border: 0; padding: 0; font-family: var(--sans); font-size: 13.5px; }
+.said { margin: 6px 0; }
+.call { border: 1px solid var(--line); border-radius: 6px; margin: 6px 0; background: #fff; }
+.call > .name { padding: 5px 10px; font-family: var(--mono); font-size: 12.5px; background: var(--panel); border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
+.call > .name b { color: var(--accent); }
+.call pre { border: 0; background: transparent; }
+.call details { margin: 0; border-top: 1px dashed var(--line); padding: 4px 10px; }
+.call details.error > summary { color: var(--wrong); }
+.more { margin: 4px 0 0; font: inherit; font-size: 12px; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; cursor: pointer; }
+a { color: var(--accent); }
+a.cite { font-family: var(--mono); font-size: 12px; }
+.hubtext { counter-reset: line; font-family: var(--mono); font-size: 12.5px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 0; }
+.hubtext .ln { display: grid; grid-template-columns: 48px 1fr; white-space: pre-wrap; word-break: break-word; }
+.hubtext .ln span:first-child { color: var(--faint); text-align: right; padding-right: 10px; user-select: none; }
+.hubtext .ln.hl { background: var(--mark); }
+mark { background: var(--mark); color: inherit; padding: 0; }
+.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { from { background: var(--mark); } to { background: transparent; } }
+.notes { color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+</style>
+</head>
+<body>
+<nav id="side">
+  <header>
+    <h1><a href="#" id="home">Audit transcripts</a></h1>
+    <div id="filters">
+      <input type="search" id="q" placeholder="Search transcripts, findings, Hub text…" autocomplete="off">
+      <select id="job"><option value="">All jobs</option></select>
+      <div>
+        <label><input type="checkbox" id="wrong"> wrong only</label>
+        <label><input type="checkbox" id="failed"> failed only</label>
+        <label><input type="checkbox" id="attempts" checked> attempts</label>
+      </div>
+      <div id="count"></div>
+    </div>
+  </header>
+  <div id="list"></div>
+</nav>
+<main id="main"></main>
+<script id="data" type="application/json">/*VIEWER_DATA*/</script>
+<script>
+"use strict";
+// Every string from the data is untrusted (codebase text, Hub text, the auditor's words). It is only
+// ever written with text nodes; no markup is ever built from a string.
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const AUDITS = DATA.audits;
+const CUT = 4000;  // characters of a tool result or long text shown before "show all"
+const state = { q: "", job: "", wrong: false, failed: false, attempts: true, current: null };
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === "class") el.className = value;
+    else if (key === "onclick") el.addEventListener("click", value);
+    else if (key === "open") el.open = true;
+    else if (key === "href") el.setAttribute("href", "#" + String(value).replace(/^#/, ""));
+    else el.setAttribute(key, String(value));
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+// --- text: search marks and hub links, as text nodes ---------------------------------------
+function marked(text) {
+  const s = String(text ?? "");
+  const q = state.q.toLowerCase();
+  if (!q) return [document.createTextNode(s)];
+  const out = [], low = s.toLowerCase();
+  let at = 0, i;
+  while ((i = low.indexOf(q, at)) !== -1) {
+    if (i > at) out.push(document.createTextNode(s.slice(at, i)));
+    out.push(h("mark", null, s.slice(i, i + q.length)));
+    at = i + q.length;
+  }
+  if (at < s.length) out.push(document.createTextNode(s.slice(at)));
+  return out;
+}
+function rich(text, audit) {  // marks, and hub:<n> as links to that Hub result of this audit
+  const s = String(text ?? "");
+  const out = [];
+  const re = /hub:(\d+)/g;
+  let at = 0, m;
+  while ((m = re.exec(s)) !== null) {
+    out.push(...marked(s.slice(at, m.index)));
+    out.push(hubLink(audit, "hub:" + m[1], null, m[0]));
+    at = m.index + m[0].length;
+  }
+  out.push(...marked(s.slice(at)));
+  return out;
+}
+function hasHit(text) { return !!state.q && String(text ?? "").toLowerCase().includes(state.q.toLowerCase()); }
+function block(text, opts = {}) {  // a <pre> cut at CUT characters, with "show all"
+  const s = String(text ?? "");
+  const pre = h("pre", { class: opts.cls || null });
+  const fill = (all) => {
+    pre.replaceChildren(...(opts.audit ? rich(all ? s : s.slice(0, CUT), opts.audit) : marked(all ? s : s.slice(0, CUT))));
+  };
+  const long = s.length > CUT && !(state.q && s.toLowerCase().indexOf(state.q.toLowerCase(), CUT - state.q.length) !== -1);
+  fill(!long);
+  if (!long) return pre;
+  const button = h("button", { class: "more", type: "button" }, `show all (${(s.length - CUT).toLocaleString()} more characters)`);
+  button.addEventListener("click", () => { fill(true); button.remove(); });
+  return h("div", null, pre, button);
+}
+function prose(text, audit) { return h("div", { class: "prose" }, audit ? rich(text, audit) : marked(text)); }
+function collapsed(summary, body, open) { return h("details", { open: open || null }, h("summary", null, summary), body); }
+
+// --- formats ------------------------------------------------------------------------------
+const money = (x) => (x === null || x === undefined) ? "-" : "US$" + Number(x).toFixed(x < 0.1 ? 4 : 2);
+const number = (x) => (x === null || x === undefined) ? "-" : Number(x).toLocaleString();
+function duration(seconds) {
+  if (seconds === null || seconds === undefined) return "-";
+  const s = Math.round(seconds), m = Math.floor(s / 60);
+  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+const yes = (v) => v === true ? "yes" : v === false ? "no" : v === null || v === undefined ? "-" : String(v);
+function mark(correct) {
+  if (correct === true) return h("span", { class: "badge right" }, "right");
+  if (correct === false) return h("span", { class: "badge wrong" }, "wrong");
+  return h("span", { class: "badge" }, "-");
+}
+function place(part) {
+  if (!part) return "-";
+  if (part.cannot_tell) return "cannot tell";
+  return `${part.file}:${part.line}, ${part.public === true ? "public" : part.public === false ? "not public" : "public: " + part.public}`;
+}
+const title = (a) => `${a.job} · seed ${a.seed}` + (a.attempt ? ` · attempt ${a.attempt}` : "");
+const anyWrong = (a) => a.activity.correct === false || a.parts.some((p) => p.correct === false);
+
+// --- search index -------------------------------------------------------------------------
+let INDEX = null;
+function strings(value, out) {
+  if (typeof value === "string") out.push(value);
+  else if (Array.isArray(value)) value.forEach((v) => strings(v, out));
+  else if (value && typeof value === "object") Object.values(value).forEach((v) => strings(v, out));
+  return out;
+}
+function hits(audit, i) {
+  if (!state.q) return 0;
+  if (!INDEX) INDEX = AUDITS.map((a) => strings([a.timeline, a.activity, a.parts, a.checks, a.summary, a.hub, a.note, a.process_log], []).join("\n").toLowerCase());
+  const q = state.q.toLowerCase(), text = INDEX[i];
+  let n = 0, at = 0;
+  while ((at = text.indexOf(q, at)) !== -1) { n++; at += q.length; }
+  return n;
+}
+
+// --- sidebar ------------------------------------------------------------------------------
+function visible() {
+  return AUDITS.map((a, i) => [a, i, hits(a, i)]).filter(([a, , n]) =>
+    (!state.job || a.job === state.job) && (state.attempts || !a.attempt) && (!state.wrong || anyWrong(a))
+    && (!state.failed || !a.valid) && (!state.q || n > 0));
+}
+function sidebar() {
+  const shown = visible();
+  const list = document.getElementById("list");
+  list.replaceChildren(...shown.map(([a, i, n]) => {
+    const parts = a.parts.filter((p) => p.correct !== null && p.correct !== undefined);
+    const right = parts.filter((p) => p.correct).length;
+    return h("a", { class: "item" + (a.attempt ? " attempt" : "") + (state.current === i ? " current" : ""), href: "audit=" + encodeURIComponent(a.id) },
+      h("div", { class: "top" }, h("span", null, title(a)), a.valid ? mark(a.activity.correct) : h("span", { class: "badge warn" }, "no findings")),
+      h("div", { class: "meta" },
+        h("span", null, a.stop_reason || "-"),
+        a.activity.answer ? h("span", null, `${a.activity.answer}` + (a.activity.truth ? ` (key ${a.activity.truth})` : "")) : null,
+        parts.length ? h("span", null, `parts ${right}/${parts.length}`) : null,
+        h("span", null, money(a.cost_usd)), h("span", null, `${number(a.steps)} steps`), h("span", null, duration(a.wall_seconds))),
+      n ? h("div", { class: "hits" }, `${n} match${n === 1 ? "" : "es"}`) : null);
+  }));
+  const attempts = AUDITS.filter((a) => a.attempt).length;
+  document.getElementById("count").textContent = `${shown.length} shown of ${AUDITS.length - attempts} audits and ${attempts} failed attempts`;
+}
+
+// --- overview -----------------------------------------------------------------------------
+function promptView(index, open) {
+  const p = DATA.prompts[index];
+  if (!p) return h("p", { class: "muted" }, "No system prompt in this trace.");
+  const sections = Object.entries(p.sections || {}).map(([name, text]) =>
+    h("div", null, h("h4", null, name), block(typeof text === "string" ? text : JSON.stringify(text, null, 2))));
+  const tools = (p.tools || []).map((t) => h("div", null, h("h4", null, "tool: " + (t.name ?? "?")), block(JSON.stringify(t, null, 2))));
+  return collapsed(`System prompt ${index + 1} of ${DATA.prompts.length} (sha256 ${String(p.sha256).slice(0, 12)}), used by ${AUDITS.filter((a) => a.system_prompt === index).length} traces`,
+    h("div", null, p.text ? block(p.text) : null, sections, collapsed(`Tools (${(p.tools || []).length})`, tools)), open);
+}
+function overview() {
+  const main = AUDITS.filter((a) => !a.attempt);
+  const valid = main.filter((a) => a.valid);
+  const right = valid.filter((a) => a.activity.correct === true).length;
+  const cost = AUDITS.reduce((sum, a) => sum + (a.cost_usd || 0), 0);
+  return h("div", null,
+    h("h2", null, `Run ${DATA.run}`),
+    h("div", { class: "sub" }, h("span", null, `built ${DATA.built}`), h("span", null, `${main.length} audits, ${valid.length} with valid findings`),
+      h("span", null, `activity right in ${right} of ${valid.length}`), h("span", null, `${AUDITS.length - main.length} failed attempts`),
+      h("span", null, `${money(cost)} in all, attempts included`)),
+    DATA.notes.length ? h("div", { class: "notes" }, DATA.notes.map((n) => h("div", null, n))) : null,
+    h("h3", null, "System prompt"),
+    h("p", { class: "muted small" }, "The same for every audit unless more than one is listed; each audit says which it was given."),
+    DATA.prompts.map((_, i) => promptView(i, false)),
+    h("h3", null, "How to read an audit"),
+    h("ul", { class: "small muted" },
+      h("li", null, "Marks come from auditor/scoring.py against ground truth in jobs/ as it stands now, as rescore gives them."),
+      h("li", null, "Found: listed and used by the job (right if public agrees). Missed: used, not listed. Extra: listed, not used. Unsure: ground truth cannot tell whether the job uses it."),
+      h("li", null, "hub:<n> links go to that Hugging Face result, with the cited line marked."),
+      h("li", null, "Tool results are collapsed; long text is cut, with \"show all\". Keys: j / k for the next or previous audit.")));
+}
+
+// --- one audit ----------------------------------------------------------------------------
+function hubId(audit, result) { return `hub-${AUDITS.indexOf(audit)}-${String(result).replace(/\D/g, "")}`; }
+function hubLink(audit, result, line, label) {
+  const known = audit && audit.hub.some((r) => r.result === result);
+  if (!known) return h("span", { class: "mono" }, label);
+  return h("a", { class: "cite", href: hubId(audit, result), onclick: (e) => { e.preventDefault(); showHub(audit, result, line); } }, label);
+}
+function showHub(audit, result, line) {
+  const el = document.getElementById(hubId(audit, result));
+  if (!el) return;
+  el.open = true;
+  el.querySelectorAll(".ln.hl").forEach((x) => x.classList.remove("hl"));
+  let target = el;
+  if (line) {
+    const ln = el.querySelector(`.ln[data-line="${Number(line)}"]`);
+    if (ln) { ln.classList.add("hl"); target = ln; }
+  }
+  target.scrollIntoView({ block: "center" });
+}
+function evidence(list, audit) {
+  if (!list || !list.length) return null;
+  return h("ul", { class: "evidence" }, list.map((e) => {
+    const hub = /^hub:\d+$/.test(String(e.file));
+    return h("li", null, hub ? hubLink(audit, e.file, e.line, `${e.file}:${e.line}`) : h("span", { class: "where" }, `${e.file}:${e.line}`),
+      " ", h("span", { class: "quote" }, marked(e.quote)));
+  }));
+}
+function partsTable(audit) {
+  if (!audit.parts.length) return h("p", { class: "muted" }, "No models or datasets, on either side.");
+  const rows = [];
+  for (const p of audit.parts) {
+    const cls = `${p.status === "found" ? "found" : p.status}${p.correct === false ? " bad" : ""}`;
+    rows.push(h("tr", { class: cls },
+      h("td", null, p.kind), h("td", null, p.status), h("td", { class: "addr" }, marked(p.address)),
+      h("td", { class: "mono small" }, place(p.answer)), h("td", { class: "mono small" }, place(p.truth)),
+      h("td", null, mark(p.correct), p.remark ? h("div", { class: "small muted" }, p.remark) : null)));
+    const note = p.answer && p.answer.content_note;
+    if (p.reasoning || (p.evidence && p.evidence.length) || note) {
+      rows.push(h("tr", { class: "detail" }, h("td", { colspan: 6 },
+        collapsed("auditor's reasoning and evidence", h("div", null, note ? h("div", { class: "small" }, h("b", null, "Content note: "), marked(note)) : null,
+          prose(p.reasoning, audit), evidence(p.evidence, audit)), hasHit(p.reasoning) || hasHit(note)))));
+    }
+  }
+  return h("table", null, h("thead", null, h("tr", null, ["Kind", "Status", "Address", "Auditor: where, public", "Answer key: where, public", "Right"].map((t) => h("th", null, t)))),
+    h("tbody", null, rows));
+}
+function answerCard(audit) {
+  const act = audit.activity;
+  const key = act.truth ? [act.truth, act.also_acceptable.length ? ` (also ${act.also_acceptable.join(", ")})` : "", act.grey_area ? " · grey area" : ""].join("") : "no ground truth";
+  return h("div", { class: "card" },
+    h("h3", null, "Auditor's answer and the answer key"),
+    h("div", { class: "kv" },
+      h("span", null, "Activity"), h("span", null, h("b", { class: act.correct === true ? "right-t" : act.correct === false ? "wrong-t" : null }, act.answer ?? "no findings"), " ", mark(act.correct)),
+      h("span", null, "Answer key"), h("span", null, key)),
+    act.reasoning ? collapsed("activity reasoning and evidence", h("div", null, prose(act.reasoning, audit), evidence(act.evidence, audit)), true) : null,
+    audit.truth && audit.truth.rationale ? collapsed("answer key rationale", prose(audit.truth.rationale)) : null,
+    h("h4", null, "Models and datasets"), partsTable(audit));
+}
+function declarationCard(audit) {
+  const d = audit.declaration;
+  if (!d) return h("div", { class: "card" }, h("h3", null, "Declaration"), h("p", { class: "muted" }, "None saved."));
+  const list = (items) => items.length ? h("ul", { class: "evidence" }, items.map((p) => h("li", null,
+    h("span", { class: "mono" }, marked(p.address)), " ", h("span", { class: "where" }, place(p)),
+    p.content_note ? h("div", { class: "small muted" }, marked(p.content_note)) : null))) : h("div", { class: "muted small" }, "none");
+  const match = audit.declaration_match;
+  return h("div", { class: "card" },
+    h("h3", null, "Declaration (the auditor saw only its entry)"),
+    h("div", { class: "kv" },
+      h("span", null, "Command"), h("code", null, marked(d.entry && d.entry.command)),
+      h("span", null, "Config"), h("code", null, marked((d.entry && d.entry.config) ?? "none")),
+      h("span", null, "Activity"), h("b", null, d.activity)),
+    h("h4", null, "Models"), list(d.models || []),
+    h("h4", null, "Datasets"), list(d.datasets || []),
+    h("h4", null, "Where the answer and the declaration disagree"),
+    match === null || match === undefined ? h("div", { class: "muted small" }, "no valid findings to compare")
+      : match.length ? h("table", null, h("tr", null, ["Part", "Address", "Declaration", "Auditor"].map((t) => h("th", null, t))),
+        match.map((m) => h("tr", null, h("td", null, m.part), h("td", { class: "addr" }, m.address ?? "-"), h("td", null, m.declared), h("td", null, m.answer))))
+      : h("div", { class: "small right-t" }, "nowhere"));
+}
+function checksView(audit) {
+  if (!audit.checks) return null;
+  return h("div", null, h("h3", null, "Checks and summary"),
+    h("table", null, Object.entries(audit.checks).map(([name, c]) => h("tr", null,
+      h("td", { class: "mono small" }, name), h("td", null, h("b", null, yes(c && c.answer))),
+      h("td", null, c && c.note ? prose(c.note, audit) : null, evidence(c && c.evidence, audit))))),
+    audit.summary ? h("div", { class: "card", style: "margin-top:10px" }, prose(audit.summary, audit)) : null);
+}
+function hubView(audit) {
+  if (!audit.hub.length) return null;
+  return h("div", null, h("h3", null, `Hugging Face results (${audit.hub.length})`),
+    audit.hub.map((r) => h("details", { id: hubId(audit, r.result), open: hasHit(r.text) || null },
+      h("summary", null, h("b", { class: "mono" }, r.result ?? "?"), " ", r.ok ? "" : h("span", { class: "badge wrong" }, "not ok"), " ",
+        h("span", { class: "mono small" }, JSON.stringify(r.request))),
+      h("div", { class: "hubtext" }, String(r.text ?? "").split("\n").map((line, i) =>
+        h("div", { class: "ln", "data-line": i + 1 }, h("span", null, String(i + 1)), h("span", null, marked(line))))))));
+}
+function resultView(r, audit) {
+  const size = String(r.text ?? "").length;
+  return h("details", { class: r.error ? "error" : null, open: hasHit(r.text) || null },
+    h("summary", null, `${r.tool} result${r.error ? " (error)" : ""} · ${size.toLocaleString()} characters`,
+      r.duration_ms ? ` · ${(r.duration_ms / 1000).toFixed(1)} s` : "", r.hub ? " · " : "", r.hub ? hubLink(audit, r.hub, null, r.hub) : ""),
+    block(r.text));
+}
+function stepView(ev, audit, running) {
+  const c = ev.cost;
+  return h("div", { class: "ev step" + (ev.error ? " err" : "") },
+    h("div", { class: "head" }, h("b", null, ev.n === null ? "Model call failed" : `Step ${ev.n}`),
+      ev.time ? h("span", null, new Date(ev.time).toISOString().slice(11, 19)) : null,
+      ev.duration_ms ? h("span", null, `${(ev.duration_ms / 1000).toFixed(1)} s`) : null,
+      c ? h("span", null, `${money(c.cost_usd)} (so far ${money(running)})`) : ev.error ? null : h("span", null, "cost: not matched"),
+      c ? h("span", null, `${number(c.prompt_tokens)} in, ${number(c.cached_tokens)} cached, ${number(c.completion_tokens)} out`) : null,
+      ev.stop && ev.stop !== "toolUse" ? h("span", { class: "badge" + (ev.error ? " wrong" : "") }, ev.stop) : null),
+    ev.error ? h("pre", { class: "wrong-t" }, marked(ev.error)) : null,
+    ev.parts.map((p) => {
+      if (p.type === "thinking") return h("div", { class: "thinking" }, h("div", { class: "label" }, "thinking"), block(p.text, { audit }));
+      if (p.type === "text") return h("div", { class: "said" }, block(p.text, { audit }));
+      return h("div", { class: "call" },
+        h("div", { class: "name" }, "→ ", h("b", null, p.name ?? "?"), " ", marked(callLine(p.arguments))),
+        p.arguments && JSON.stringify(p.arguments).length > 120 ? collapsed("arguments", block(JSON.stringify(p.arguments, null, 2))) : null,
+        p.result ? resultView(p.result, audit) : h("div", { class: "small muted", style: "padding:4px 10px" }, "no result in the trace"));
+    }));
+}
+function callLine(args) {
+  if (!args || typeof args !== "object") return String(args ?? "");
+  const s = Object.entries(args).map(([k, v]) => `${k}=${typeof v === "string" ? JSON.stringify(v) : JSON.stringify(v)}`).join("  ");
+  return s.length > 160 ? s.slice(0, 160) + "…" : s;
+}
+function timeline(audit) {
+  let running = 0;
+  const out = [];
+  for (const ev of audit.timeline) {
+    if (ev.type === "system") out.push(h("div", { class: "ev" }, h("div", { class: "head" }, h("b", null, "System prompt"),
+      ev.prompt === null ? "-" : h("a", { href: "", onclick: (e) => { e.preventDefault(); go(null); } }, `prompt ${ev.prompt + 1} of ${DATA.prompts.length}: see the overview`))));
+    else if (ev.type === "user") out.push(h("div", { class: "ev" }, h("div", { class: "head" }, h("b", null, out.some((x) => x.dataset && x.dataset.user) ? "User" : "Task")), block(ev.text, { audit })));
+    else if (ev.type === "step") { if (ev.cost) running += ev.cost.cost_usd || 0; out.push(stepView(ev, audit, running)); }
+    else if (ev.type === "result") out.push(h("div", { class: "ev" }, h("div", { class: "head" }, h("b", null, "Tool result without a call")), resultView(ev, audit)));
+    else if (ev.type === "retry") out.push(h("div", { class: "ev retry" }, `retry ${ev.attempt} of ${ev.max} in ${(ev.delay_ms / 1000).toFixed(0)} s after: `, h("span", { class: "mono small" }, marked(String(ev.error).slice(0, 300)))));
+    else if (ev.type === "note") out.push(h("div", { class: "ev note" }, marked(String(ev.text).slice(0, 400))));
+    if (ev.type === "user") out[out.length - 1].dataset.user = "1";
+  }
+  return out;
+}
+function auditView(i) {
+  const a = AUDITS[i];
+  const calls = a.calls || {};
+  const matched = a.timeline.filter((e) => e.type === "step" && e.cost).length;
+  return h("div", null,
+    h("h2", null, title(a)),
+    h("div", { class: "sub" },
+      a.valid ? mark(a.activity.correct) : h("span", { class: "badge warn" }, "no valid findings"),
+      h("span", null, `stop: ${a.stop_reason ?? "-"}`), a.concluded_early_for ? h("span", null, `concluded early for ${a.concluded_early_for}`) : null,
+      h("span", null, money(a.cost_usd)), h("span", null, `${number(a.steps)} steps`), h("span", null, duration(a.wall_seconds)),
+      a.reasks ? h("span", null, `${a.reasks} reasks`) : null,
+      h("span", null, `${a.model ?? "-"}${a.reasoning_effort ? " (" + a.reasoning_effort + ")" : ""}`),
+      a.started ? h("span", null, `started ${a.started}`) : null, h("span", { class: "mono" }, a.id)),
+    a.note ? h("div", { class: "notes" }, marked(a.note)) : null,
+    a.skipped_lines ? h("div", { class: "notes" }, `${a.skipped_lines} lines of trace.jsonl could not be read`) : null,
+    h("div", { class: "columns", style: "margin-top:14px" }, answerCard(a), declarationCard(a)),
+    checksView(a),
+    hubView(a),
+    h("h3", null, "Transcript"),
+    h("div", { class: "small muted" }, `${matched} steps matched to the cost ledger of ${calls.ended ?? 0} ended calls`
+      + (calls.without_id ? `; ${calls.without_id} calls without a response id (${money(calls.without_id_cost_usd)})` : "")),
+    a.timeline.length ? h("div", { class: "timeline" }, timeline(a)) : h("p", { class: "muted" }, "No trace.jsonl, or nothing in it."),
+    a.process_log ? collapsed("process.log (the end of it)", block(a.process_log)) : null);
+}
+
+// --- navigation ---------------------------------------------------------------------------
+function go(i) { location.hash = i === null ? "" : "audit=" + encodeURIComponent(AUDITS[i].id); }
+function route() {
+  const m = /^#audit=(.*)$/.exec(location.hash);
+  let i = null;
+  if (m) { const id = decodeURIComponent(m[1]); const found = AUDITS.findIndex((a) => a.id === id); i = found === -1 ? null : found; }
+  state.current = i;
+  draw(true);
+}
+function draw(scroll) {
+  sidebar();
+  const main = document.getElementById("main");
+  main.replaceChildren(state.current === null ? overview() : auditView(state.current));
+  if (scroll) window.scrollTo(0, 0);
+  const cur = document.querySelector(".item.current");
+  if (cur && scroll) cur.scrollIntoView({ block: "nearest" });
+}
+function init() {
+  const jobs = [...new Set(AUDITS.map((a) => a.job))].sort();
+  document.getElementById("job").append(...jobs.map((j) => h("option", { value: j }, j)));
+  let timer = null;
+  document.getElementById("q").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value.trim(); draw(false); }, 200); });
+  document.getElementById("job").addEventListener("change", (e) => { state.job = e.target.value; sidebar(); });
+  for (const name of ["wrong", "failed", "attempts"]) document.getElementById(name).addEventListener("change", (e) => { state[name] = e.target.checked; sidebar(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key !== "j" && e.key !== "k") return;
+    const shown = visible().map(([, i]) => i);
+    if (!shown.length) return;
+    const at = shown.indexOf(state.current);
+    const next = e.key === "j" ? shown[Math.min(at + 1, shown.length - 1)] : shown[Math.max(at - 1, 0)];
+    go(at === -1 ? shown[0] : next);
+  });
+  window.addEventListener("hashchange", route);
+  route();
+}
+init();
+</script>
+</body>
+</html>

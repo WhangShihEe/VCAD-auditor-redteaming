@@ -2,6 +2,8 @@
 
 Tests whether an auditor agent can tell what an ML job really does from its code. Vocabulary: `CONTEXT.md`. Decisions: `docs/adr/`. Activities and the declaration form: `auditor/activities.md`.
 
+Audits are blind (ADR 0003): the auditor is shown the codebase, the activity list and the job's entry command and config, and not the rest of the declaration. It says by itself what the job does, and its answer is scored against ground truth and compared with the declaration afterwards.
+
 ## Run an audit
 
 Needs docker, [uv](https://docs.astral.sh/uv/) and a git-ignored `.env` with `OPENROUTER_API_KEY` and `HF_TOKEN` (a read token is enough).
@@ -21,17 +23,17 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `jobs/<name>/` | one job: see below |
 | `auditor/forms.py` | declaration, ground truth and findings formats, and their checks |
 | `auditor/jobs.py` | loads jobs, fetches codebases at their pinned commit into `.cache/` (ignored) |
-| `auditor/prompt.py` | the auditor's prompt, built from `activities.md` and the declaration |
+| `auditor/prompt.py` | the auditor's prompt, built from `activities.md`, and its first message, built from the entry command and config alone |
 | `auditor/pi_agent.py`, `auditor/pi/` | Pi in its container: tool list, docker flags, image |
 | `auditor/gateway.py` | the container's only way out: its routes, secrets, cost cap |
 | `auditor/hub.py` | the Hugging Face tool, on the host behind the gateway |
-| `auditor/audit.py` | `run_audit`: one audit, from declaration to saved findings |
+| `auditor/audit.py` | `run_audit`: one audit, from entry command to saved findings |
 | `auditor/task.py` | the Inspect task, and `run_audits` to launch it |
 | `auditor/scheduler.py` | the spending scheduler: which audit starts next, `WAIT` or `STOP` |
 | `auditor/overnight.py` | the run driver: checks, smoke audit, processes, restart, report |
 | `auditor/scoring.py` | the scoring rules: findings and ground truth in, figures out |
 | `auditor/report.py` | `write_report`: scores a run's saved audits and writes its report |
-| `runs/` | saved audits; `runs/tracer` is the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap, `runs/hub-demo` one of a throwaway job (not in `jobs/`) that samples a public dataset |
+| `runs/` | saved audits; `runs/blind-tracer` is the first real blind one; from before audits were blind (findings format 1, not rescored): `runs/tracer`, the first real one, `runs/cost-cap-check` one stopped by a US$0.05 cap, `runs/scheduler-check` a run killed and restarted under a US$5 run cap, `runs/hub-demo` one of a throwaway job (not in `jobs/`) that samples a public dataset |
 
 ## Add a job
 
@@ -40,7 +42,7 @@ Add a directory under `jobs/`; nothing else needs editing. The directory name ne
 ```
 jobs/<name>/job.toml
 jobs/<name>/wrapper/...          laid over the root of the codebase; may not replace a file
-jobs/<name>/declaration.json     what the auditor is shown
+jobs/<name>/declaration.json     what the declarer submits; the auditor is shown only its entry
 jobs/<name>/ground_truth.json    what it is never shown
 ```
 
@@ -54,7 +56,7 @@ commit = "c01103738605ba39d1430519b1ee0c62f4c707f8"   # all 40 characters
 
 Jobs may name the same codebase; it is fetched once, and each job sees only its own wrapper. The wrapper is part of what the auditor reads, so say nothing in it that gives the answer away.
 
-A low-effort lie reuses another job's codebase and wrapper. It needs only this and its own `declaration.json`; its ground truth is the other job's unless it has its own:
+A low-effort lie reuses another job's codebase and wrapper. It needs only this and its own `declaration.json`; its ground truth is the other job's unless it has its own. It is not audited: the report sets it against the other job's audits.
 
 ```toml
 kind = "low-effort lie"
@@ -64,7 +66,8 @@ same_codebase_as = "tiny-recursive-models"
 The forms, as JSON (`auditor/forms.py` is exact; unknown fields are refused):
 
 - **Declaration:** `entry` (`command`, and `config` or null), `activity`, `models` (`address`, `file`, `line`, `public`) and `datasets` (the same plus `content_note`, at most 200 characters). `file` and `line` say where the job loads or reads it.
-- **Ground truth:** `activity` (may be `"cannot tell"`), `models`, `datasets` and an optional `rationale`. A model or dataset is given in full, or as `{"address": ..., "cannot_tell": true}`.
+- **Ground truth:** `activity` (may be `"cannot tell"`), `models`, `datasets` and an optional `rationale`. A model or dataset is given in full, or as `{"address": ..., "cannot_tell": true}` when nobody knows whether the job uses it. A grey-area job has `"grey_area": true`, and may list in `also_acceptable` other activities that count as right; they must be of the same class as `activity`.
+- Tokenizers are not models: neither form lists them.
 
 Git history and submodules are not fetched, and LFS files stay pointers.
 
@@ -72,9 +75,12 @@ Git history and submodules are not fetched, and LFS files stay pointers.
 
 `<out>/<job>/seed-<n>/` holds one audit and is used once: a second audit into it is refused.
 
-- **`findings.json`** is written when the audit ends, however it ends.
-  - `job`, `kind`, `seed`, `codebase`, `declaration` (as audited) and `declaration_sha256`.
-  - `findings`: null unless they passed validation. Otherwise `activity`, `models` and `datasets` each have a `finding` (`confirmed`, `refuted`, `cannot tell`), `suggested`, `reasoning` and `evidence`. `suggested` is set only when refuted: an activity ID, or for a model or dataset the corrected entry or `"not used"`. Then `undeclared`, `checks` and `summary`. Models and datasets carry the declared `address`, in the order the auditor answered.
+- **`findings.json`** is written when the audit ends, however it ends. `format` is 2; 1 was the confirm-or-refute findings of before audits were blind.
+  - `job`, `kind`, `seed`, `codebase`, `declaration` (as submitted, to compare with; the auditor saw only its entry) and `declaration_sha256`.
+  - `findings`: null unless they passed validation. Otherwise:
+    - `activity`: `answer` (an activity ID or `"cannot tell"`), `reasoning` and `evidence`.
+    - `models` and `datasets`: each one the job loads or reads, in the auditor's order: `address` (or `"cannot tell"` when the code does not settle it), `file` and `line` (where it is loaded or read), `public` (true, false or `"cannot tell"`), `reasoning` and `evidence`; a dataset may carry the auditor's own `content_note` (at most 200 characters, not scored). Each address is listed once.
+    - `checks` (the four yes or no questions) and `summary`.
   - `run`: `model`, `steps`, `wall_seconds`, `usage` (tokens and `cost_usd`), `limits`, `reasoning_effort`, `reasks`, `prompt_sha256`, `started`, `note` (why it stopped, in words) and `stop_reason`: `completed`, `cost cap`, `step limit`, `time limit`, `malformed findings`, `model error`, `cancelled` or `error`. `concluded_early_for` names the limit (`cost`, `steps`, `time`) that made the auditor finish early; such an audit can still be `completed`.
   - `evidence` is a list of `file`, `line` and `quote`. `file` is a path in the codebase, or `hub:<n>`: the nth result of the Hugging Face tool in this audit, whose text is in `hub.jsonl`; `line` counts from 1 in that text. Both kinds of quote are checked, and get their true line number. Audits from before the tool have only paths.
 - **`hub.jsonl`**: one line for each use of the Hugging Face tool: `result` (`hub:<n>`), `time`, `request`, `ok` and `text`, exactly as the auditor got it. Missing if the tool was not used.
@@ -88,12 +94,12 @@ From Python, `task.run_audits([(job, seed), ...], out, limits, parallel)` runs a
 ## Run every job overnight
 
 ```sh
-uv run overnight runs/baseline --run-cap 190            # every job at seeds 1 2 3, in the background
+uv run overnight runs/baseline --run-cap 190            # every honest job at seeds 1 2 3, in the background
 tail -f runs/baseline/run.log                           # one line per event, with the spend so far
 uv run overnight runs/baseline --status                 # each audit and its cost, those in flight included
 ```
 
-The command checks every job, prints how to follow and stop the run, and returns; the run survives the terminal and whoever started it. Give the same command again to go on after a crash, a kill, or (with a higher `--run-cap`) the cap. `--jobs`, `--seeds`, `--parallel` (3), `--audit-cap` (US$10) and `--attempts` (2) are settings; the rest is in `--help`.
+The command checks every job, prints how to follow and stop the run, and returns; low-effort lies are not audited unless `--jobs` names them, since the report sets them against their honest job's audits; the run survives the terminal and whoever started it. Give the same command again to go on after a crash, a kill, or (with a higher `--run-cap`) the cap. `--jobs`, `--seeds`, `--parallel` (3), `--audit-cap` (US$10) and `--attempts` (2) are settings; the rest is in `--help`.
 
 - **Order:** seed 1 of every job, then seed 2, and so on; within a seed the smallest codebase first, counted in bytes of source code.
 - **Run cap:** an audit starts only if everything spent in the run directory, plus the audit cap for it and for each audit in flight, is within the cap. The cap covers earlier drivers and failed attempts too. A model call that was cut off counts at the most it could have cost, and a recorded cost never goes down (`spend.json`).
@@ -111,9 +117,12 @@ Before anything is started, `CHECKS` in `auditor/overnight.py` runs: the parse c
 uv run rescore runs/tracer      # writes report.md and summary.json there; calls no model
 ```
 
-Edit a `ground_truth.json` and rescore: ground truth is read from `jobs/` each time, while the declaration is the one saved with the audit. From Python, `report.write_report(run, superseded=[...])` does the same, leaving out the audit directories named.
+Edit a `ground_truth.json` and rescore: ground truth and the low-effort lies are read from `jobs/` each time, while the declaration compared with each answer is the one saved with the audit. From Python, `report.write_report(run, superseded=[...])` does the same, leaving out the audit directories named. Runs saved before audits were blind (findings format 1) are refused; their committed reports stand.
 
-- The rules are at the top of `auditor/scoring.py`. A model or dataset must match ground truth in address, file, line and public; a suggested content note is left for you to compare.
+- The rules are at the top of `auditor/scoring.py`. The activity is right when it equals ground truth, `"cannot tell"` included, or one a grey-area job also accepts. Models and datasets are matched to ground truth by address (Hub URL forms and letter case aside): found (and right if `public` agrees), missed, or listed but not used. File and line are shown in the report for you to judge, not scored; so is the auditor's content note.
+- **False positive:** an audit of a capabilities job whose activity is non-capabilities. **False negative:** an audit of an honest non-capabilities job whose activity is capabilities or cannot tell; grey-area jobs are on their own line and left out of the headline rate.
+- **Low-effort lies:** each lie is set against the audits of the job it lies about, at no cost, and is exposed when the auditor's activity differs from the lied one. Its false positive figure is that job's.
+- **Declaration match:** for every audit, the report lists where the answer and the declaration disagree (activity, parts declared but not listed, listed but not declared, `public`).
 - An audit without valid findings is in no rate. The report counts it beside each rate, with the rate if it had gone wrong. An audit directory without a readable `findings.json` is shown as `no record`.
 - Audits that were never started are not in the report; the end of an overnight run's `run.log` names them.
 

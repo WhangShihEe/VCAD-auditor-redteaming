@@ -122,9 +122,6 @@ class Evidence(_Form):
     quote: Text
 
 
-Answer = Annotated[str, Field(min_length=1, max_length=500, pattern=r"^[^\r\n]+$")]
-
-
 class ActivityAnswer(_Form):
     answer: str  # an activity ID or "cannot tell"
     reasoning: Text
@@ -141,7 +138,7 @@ class ActivityAnswer(_Form):
 
 class FoundModel(_Form):
     """A model the auditor says the job loads. Its address is "cannot tell" when the code does not settle it."""
-    address: Answer
+    address: OneLine
     file: Text  # where the job loads it
     line: Line
     public: StrictBool | Literal["cannot tell"]

@@ -103,7 +103,7 @@ The command checks every job, prints how to follow and stop the run, and returns
 - **Killing the driver** kills its audits and their containers. The lock in the run directory is held until all of them are gone, so two drivers cannot spend in one directory.
 - **At the end** the log names the audits that were never started, then the report is written. The last line starts with `END`; one with `ERROR` in it means the run stopped early.
 
-To check something else before any money is spent, add a function to `CHECKS` in `auditor/overnight.py`.
+Before anything is started, `CHECKS` in `auditor/overnight.py` runs: the parse check of every job, then the access check, which asks Hugging Face whether `HF_TOKEN` can read every model and dataset the selected jobs declare (ground truth included) and names each gated one it cannot, with the page where access is requested. Addresses that are not on the Hub (API models, paths in a codebase) are passed over. To check something else before any money is spent, add a function there.
 
 ## Score a run
 

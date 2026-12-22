@@ -220,12 +220,12 @@ def _misplaced(part, codebase):
     return []
 
 
-def check_findings(document, declaration, codebase, hub=None):
+def check_findings(document, declaration, codebase, hub_results=None):
     """The auditor's findings, checked: (findings, []) or (None, problems to send back).
 
     Every declared part needs exactly one finding and every quote must really be in the
     file it names. A quote found on another line of that file gets its true line number.
-    `hub` holds what the Hugging Face tool gave the auditor, by name (hub:1, ...), to check quotes from it.
+    `hub_results` holds what the Hugging Face tool gave the auditor, by name (hub:1, ...), to check quotes from it.
     """
     try:
         findings = Findings.model_validate(document)
@@ -247,7 +247,7 @@ def check_findings(document, declaration, codebase, hub=None):
                     problems.append(f"{item.part}: refuted, but the suggested entry is the declared one")
     for where, items in _all_evidence(findings):
         for item in items:
-            problem = _settle(item, codebase, hub or {})
+            problem = _settle(item, codebase, hub_results or {})
             if problem:
                 problems.append(f"{where}: {problem}")
     if problems:
@@ -281,12 +281,12 @@ def _lines(codebase, name):
         return None
 
 
-def _settle(evidence, codebase, hub):
+def _settle(evidence, codebase, hub_results):
     """Checks one quote and puts its line number right; returns the problem, if any."""
     if evidence.file.startswith("hub:"):  # never a file of the codebase, even one with such a name
-        if evidence.file not in hub:
+        if evidence.file not in hub_results:
             return f"there is no Hugging Face result {evidence.file}"
-        lines = hub[evidence.file].split("\n")
+        lines = hub_results[evidence.file].split("\n")
     else:
         lines = _lines(codebase, evidence.file)
     if lines is None:

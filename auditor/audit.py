@@ -119,6 +119,7 @@ class _Audit:
     def run(self, directory, model):
         codebase = self.job.fetch()
         hub = Hub(secret("HF_TOKEN"), directory / LOG)
+        hub.check()
         # The socket's path must be short, so it is not in `directory`.
         with (tempfile.TemporaryDirectory(prefix="vcad-") as shared, (directory / "trace.jsonl").open("w") as trace):
             (Path(shared) / "models.json").write_text(json.dumps(models_config(model)))

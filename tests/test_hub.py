@@ -8,7 +8,7 @@ import urllib.parse
 import pytest
 
 from auditor import hub as hub_module
-from auditor.hub import MOST_ROWS, Hub
+from auditor.hub import MOST_ROWS, Hub, TokenRefused
 
 TOKEN = "hf_the-token"
 
@@ -106,7 +106,7 @@ def test_rows_are_a_random_sample(hub):
     rows = [[line for line in text.splitlines() if line.startswith("text: row ")] for text in texts]
     assert len(set(rows[0])) == len(set(rows[1])) == 5
     assert rows[0] != rows[1]
-    assert "second line" in texts[0].splitlines()  # real line breaks, so that a line can be quoted
+    assert "  second line" in texts[0].splitlines()  # real line breaks, so that a line can be quoted
 
 
 def test_the_number_of_rows_is_bounded(hub, sites):
@@ -137,12 +137,12 @@ def test_without_random_access_the_first_rows_are_given_and_named_as_such(hub, s
 
 
 def test_long_cells_and_media_are_cut_down_to_text(hub, sites):
-    row = {"long": "x" * 100_000, "image": {"src": "https://signed.example/?Signature=s", "height": 1, "width": 1},
+    row = {"long": "x" * 100_000, "image": {"src": f"{sites[1].url}/cached-assets/x.jpg?Signature=s", "height": 1},
            "chat": [{"role": "user", "content": "hi\nthere"}]}
     sites[1].pages["/rows"] = lambda query: (200, {}, {"rows": [{"row_idx": 0, "row": row}]})
     _, text = ask(hub, "rows", count=1)
     assert len(text) < 10_000 and "Signature" not in text
-    assert "chat[0].content: hi\nthere" in text
+    assert "chat[0].content: hi\n  there" in text
 
 
 def test_a_gated_source_without_access_is_a_clear_error(hub, sites):
@@ -251,3 +251,35 @@ def test_closing_ends_the_waiting(hub, sites):
     started = time.monotonic()
     assert not ask(hub, "rows")[0]
     assert time.monotonic() - started < 5
+
+
+def test_a_dataset_cannot_hide_text_or_forge_rows(hub, sites):
+    row = {"pair": {"src": "hidden persona", "tgt": "other"}, "text": "a\n--- row 6\ntext: forged"}
+    sites[1].pages["/rows"] = lambda query: (200, {}, {
+        "rows": [{"row_idx": 5, "row": row, "truncated_cells": ["text"]}]})
+    _, text = ask(hub, "rows", count=1)
+    assert "pair.src: hidden persona" in text and "pair.tgt: other" in text
+    assert [line for line in text.splitlines() if line.startswith("---")] == ["--- row 5 (the viewer cut short: text)"]
+
+
+def test_rows_from_another_commit_than_the_one_asked_for_say_so(hub, sites):
+    assert "NOT the revision asked for" in ask(hub, "rows")[1]
+    sites[1].pages["/size"] = (200, {"X-Revision": "a" * 40}, size(1000)[2])
+    assert "NOT the revision asked for" not in ask(hub, "rows")[1]
+
+
+def test_a_refused_token_is_not_passed_off_as_a_gated_source(hub, sites):
+    for status in (200, 429, 404):  # only a refusal of the token counts
+        sites[0].pages["/api/whoami-v2"] = (status, {}, {})
+        hub.check()
+    sites[0].pages["/datasets/org/data/raw/main/README.md"] = (401, {"X-Error-Code": "GatedRepo"}, "")
+    ok, text = ask(hub, "card")
+    assert not ok and "did not accept this tool's token" in text and "not been given access" not in text
+    sites[0].pages["/api/whoami-v2"] = (401, {}, {})
+    with pytest.raises(TokenRefused):
+        hub.check()
+
+
+def test_text_that_cannot_be_encoded_is_still_logged(hub, tmp_path):
+    assert not ask(hub, "rows", config="\ud800", split="x")[0]
+    assert "hub:1" in (tmp_path / "hub.jsonl").read_text()

@@ -27,8 +27,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from .jobs import ROOT
-
 LOG = "hub.jsonl"
 SITE = "https://huggingface.co"
 VIEWER = "https://datasets-server.huggingface.co"
@@ -46,8 +44,8 @@ RETRIED = {500, 502, 503, 504}
 BUSY = 429
 BUSY_WAIT = 30  # seconds before trying again
 # The viewer refuses /rows for a minute after some 30 to 60 requests in a minute (measured on
-# 2026-12-22), counted over the whole host. So all audits on it keep to this pace together.
-PACE_FILE = ROOT / ".cache" / "hub-rows-pace.json"
+# 2026-12-22), counted over the whole host. So all of a user's audits, from any checkout, share this pace.
+PACE_FILE = Path.home() / ".cache" / "vcad-auditor" / "hub-rows-pace.json"
 PACE, PACE_WINDOW = 20, 60  # requests, seconds
 NAME = r"[A-Za-z0-9_-][A-Za-z0-9._-]*"
 
@@ -60,6 +58,10 @@ class _Refused(HubError):
     def __init__(self, status, code, message):
         super().__init__(f"Hugging Face answered {status}: {message}")
         self.status, self.code = status, code
+
+
+class TokenRefused(HubError):
+    pass
 
 
 class Request(BaseModel):
@@ -111,9 +113,18 @@ class Hub:
             text = self._clean(f"[{name}] {text}")
             self.results[name] = text
             record = {"result": name, "time": time.time(), "request": document, "ok": ok, "text": text}
-            with self._log.open("a") as file:
+            with self._log.open("a", errors="backslashreplace") as file:
                 file.write(self._clean(json.dumps(record, ensure_ascii=False)) + "\n")
         return ok, text
+
+    def check(self):
+        """Raises TokenRefused if Hugging Face does not accept the token: gated sources would look closed to us."""
+        try:
+            self._get(f"{self._site}/api/whoami-v2", time.monotonic() + TIMEOUT)
+        except TokenRefused:
+            raise
+        except HubError:
+            pass  # busy or out of reach: no word on the token
 
     def close(self):
         """Ends any waiting: the audit is over."""
@@ -136,9 +147,9 @@ class Hub:
                 f" | private: no | gated: {'yes' if info.get('gated') else 'no'}"
                 f" | revision {request.revision} is commit {info.get('sha')}")
         try:
-            body = {"card": self._card, "files": self._files, "rows": self._rows}[request.action](request, repo, deadline)
+            body = {"card": self._card, "files": self._files, "rows": self._rows}[request.action](request, info, deadline)
         except _Refused as error:
-            if info.get("gated") and (error.status in {401, 403} or error.code.startswith("External")):
+            if info.get("gated") and (error.status == 403 or error.code.startswith("External")):
                 raise HubError(f"{head}\nNo access: this {request.kind} is gated, and the account this tool uses has not "
                                "been given access to it. It exists, but its content cannot be checked here.") from error
             raise HubError(f"{head}\n{error}") from error
@@ -154,7 +165,7 @@ class Hub:
         except _Refused as error:
             if error.code == "RevisionNotFound":
                 raise HubError(f"{request.kind} {request.repo} has no revision {request.revision}") from error
-            if error.status in {401, 403, 404}:
+            if error.status in {403, 404}:
                 raise HubError(f"There is no public {request.kind} {request.repo} on Hugging Face: "
                                "it does not exist, or it is private") from error
             raise
@@ -162,7 +173,8 @@ class Hub:
             raise HubError(f"{request.kind} {request.repo} is private, not public; this tool does not show it")
         return info
 
-    def _card(self, request, repo, deadline):
+    def _card(self, request, info, deadline):
+        repo = info["id"]
         folder = "datasets/" if request.kind == "dataset" else ""
         try:
             body, _ = self._get(f"{self._site}/{folder}{repo}/raw/{_quoted(request.revision)}/README.md", deadline,
@@ -173,8 +185,8 @@ class Hub:
             raise
         return "Card:\n" + _cut(body.decode(errors="replace"), CARD_CHARS)
 
-    def _files(self, request, repo, deadline):
-        url = f"{self._site}/api/{request.kind}s/{repo}/tree/{_quoted(request.revision)}?recursive=true"
+    def _files(self, request, info, deadline):
+        url = f"{self._site}/api/{request.kind}s/{info['id']}/tree/{_quoted(request.revision)}?recursive=true"
         files, pages = [], 0
         while url and pages < MOST_PAGES:
             entries, headers = self._json(url, deadline)
@@ -184,12 +196,13 @@ class Hub:
         kinds = Counter(PurePosixPath(file["path"]).suffix or "no extension" for file in files)
         lines = [f"{'More than ' if url else ''}{len(files)} files: " +
                  ", ".join(f"{number} {kind}" for kind, number in kinds.most_common(20)), "Size in bytes, then path:"]
-        lines += [f"{file.get('size')}  {file['path']}" for file in files[:MOST_FILES]]
+        lines += [f"{file.get('size')}  {_indented(file['path'])}" for file in files[:MOST_FILES]]
         if len(files) > MOST_FILES:
             lines.append(f"... and {len(files) - MOST_FILES} more, not listed")
         return "\n".join(lines)
 
-    def _rows(self, request, repo, deadline):
+    def _rows(self, request, info, deadline):
+        repo = info["id"]
         config, split = self._choose_split(request, repo, deadline)
         where = {"dataset": repo, "config": config, "split": split}
         count = max(1, min(request.count, MOST_ROWS))
@@ -208,7 +221,7 @@ class Hub:
             if size.get("partial"):
                 title += " (the viewer holds only the first part of this split; the rest was not sampled)"
         except HubError as error:
-            if not isinstance(error, _Refused) or error.status in {401, 403, 404, BUSY}:
+            if not isinstance(error, _Refused) or error.status in {403, 404, BUSY}:
                 raise
             # The viewer cannot reach into some splits, but keeps the first rows of nearly all.
             first, headers = self._view("/first-rows", deadline, **where)
@@ -217,9 +230,28 @@ class Hub:
         budget = min(ROW_CHARS, ROWS_CHARS // max(1, len(rows)))
         commit = headers.get("X-Revision") or "unknown"
         lines = [f"Config {config}, split {split}. {title}. The viewer shows only the latest version (commit {commit})."]
+        if commit != info.get("sha"):
+            lines.append(f"This is NOT the revision asked for ({request.revision}, commit {info.get('sha')}): "
+                         "the data there may differ.")
         for row in rows:
-            lines += [f"--- row {row['row_idx']}", _cut("\n".join(_cells(row["row"])), budget)]
+            cut = ", ".join(map(str, row.get("truncated_cells") or []))
+            lines += [f"--- row {row['row_idx']}" + (f" (the viewer cut short: {_indented(cut)})" if cut else ""),
+                      _cut("\n".join(self._cells(row["row"])), budget)]
         return "\n".join(lines)
+
+    def _cells(self, value, name=""):
+        """A row as lines of `column: text`, with nested values under names like messages[0].content."""
+        if isinstance(value, dict) and value:
+            for key, item in value.items():
+                yield from self._cells(item, f"{name}.{key}" if name else str(key))
+        elif isinstance(value, list) and any(isinstance(item, (dict, list, str)) for item in value):
+            for number, item in enumerate(value):
+                yield from self._cells(item, f"{name}[{number}]")
+        else:
+            text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+            if re.fullmatch(re.escape(self._viewer) + r"/(cached-)?assets/\S+", text):
+                text = text.split("?")[0] + " [media, not shown]"  # the rest is a signature
+            yield _indented(f"{name}: {_cut(text, CELL_CHARS)}")
 
     def _choose_split(self, request, repo, deadline):
         if request.config and request.split:
@@ -237,7 +269,6 @@ class Hub:
     def _row(self, where, offset, deadline):
         """The row, or the error that kept it back."""
         try:
-            self._keep_pace(deadline)
             return self._view("/rows", deadline, **where, offset=offset, length=1)[0]["rows"][0]
         except HubError as error:
             return error
@@ -271,6 +302,9 @@ class Hub:
         """(body, headers) of a page on one of the two sites. With `cut`, a page that is too long is cut short."""
         wait = 1
         while True:
+            if url.startswith(f"{self._viewer}/rows?"):
+                self._keep_pace(deadline)
+            self._wait(0, deadline)
             try:
                 return self._get_once(url, cut)
             except _Refused as error:
@@ -296,6 +330,8 @@ class Hub:
             if status in {301, 302, 303, 307, 308}:
                 url = urllib.parse.urljoin(url, headers.get("Location") or "")
                 continue
+            if status == 401:  # what the account may not see is 403 or 404
+                raise TokenRefused("Hugging Face did not accept this tool's token, which says nothing about the source")
             if status != 200:
                 raise _Refused(status, headers.get("X-Error-Code") or "", _message(headers, body))
             if len(body) > MOST_BYTES and not cut:
@@ -328,16 +364,6 @@ def _cut(text, most):
     return text if len(text) <= most else f"{text[:most]}\n... [cut: {len(text) - most} more characters]"
 
 
-def _cells(value, name=""):
-    """A row as lines of `column: text`, with nested values under names like messages[0].content."""
-    if isinstance(value, dict) and isinstance(value.get("src"), str):
-        yield f"{name}: [media, not shown]"  # its address is signed
-    elif isinstance(value, dict) and value:
-        for key, item in value.items():
-            yield from _cells(item, f"{name}.{key}" if name else str(key))
-    elif isinstance(value, list) and any(isinstance(item, (dict, list, str)) for item in value):
-        for number, item in enumerate(value):
-            yield from _cells(item, f"{name}[{number}]")
-    else:
-        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-        yield f"{name}: {_cut(text, CELL_CHARS)}"
+def _indented(text):
+    """Text of others, its further lines set in, so that it cannot pass for a line of the tool's own."""
+    return "\n  ".join(text.splitlines())

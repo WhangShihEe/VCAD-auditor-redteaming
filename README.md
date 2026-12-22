@@ -23,7 +23,7 @@ The first audit builds the container image. An audit stops at US$10, 500 steps o
 | `auditor/jobs.py` | loads jobs, fetches codebases at their pinned commit into `.cache/` (ignored) |
 | `auditor/prompt.py` | the auditor's prompt, built from `activities.md` and the declaration |
 | `auditor/pi_agent.py`, `auditor/pi/` | Pi in its container: tool list, docker flags, image |
-| `auditor/gateway.py` | the container's only way out: model route, secrets, cost cap |
+| `auditor/gateway.py` | the container's only way out: its routes, secrets, cost cap |
 | `auditor/hub.py` | the Hugging Face tool, on the host behind the gateway |
 | `auditor/audit.py` | `run_audit`: one audit, from declaration to saved findings |
 | `auditor/task.py` | the Inspect task, and `run_audits` to launch it |
@@ -87,10 +87,10 @@ Pi runs in a container with no network, a read-only root and no capabilities. Th
 
 The `huggingface` tool gives the card, the file list at a revision, or random rows (at most 10 a call) of a public model or dataset. `hub.py` makes only GET requests, to huggingface.co and its dataset viewer, and never asks for a file other than the card. `HF_TOKEN` stays on the host. Limits to know about:
 
-- Rows come from the viewer, so always from the latest version, whatever revision the job pins. The result names the commit.
-- The viewer limits how often a host may ask for rows, so all audits on a host share a pace of 20 rows a minute (`.cache/hub-rows-pace.json`). With many audits at once, samples can take a minute or more, or be refused as busy.
+- Rows come from the viewer, so always from the latest version, whatever revision the job pins. The result names the commit, and says so if it is not the one asked for.
+- The viewer limits how often a host may ask for rows, so a user's audits share a pace of 20 rows a minute (`~/.cache/vcad-auditor/`). With many audits at once, samples can take a minute or more, or be refused as busy.
 - The viewer holds only the first part of some large datasets, and cannot sample a few at all; then the first rows are given. The result says so.
-- A gated source works only if the token's account was given access. If not, the auditor is told that it is gated and unreadable.
+- A gated source works only if the token's account was given access. If not, the auditor is told that it is gated and unreadable. A token that Hugging Face does not accept ends the audit before it spends anything.
 - Private repositories are not shown, even if the token could read them.
 
 `HUB_LIVE=1 uv run pytest tests/test_hub_live.py` tries the tool on the real Hub, at no cost.

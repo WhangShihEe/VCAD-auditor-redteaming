@@ -17,7 +17,7 @@ export default function (pi: ExtensionAPI) {
 			action: Type.Union([Type.Literal("card"), Type.Literal("files"), Type.Literal("rows")]),
 			kind: Type.Union([Type.Literal("model"), Type.Literal("dataset")]),
 			repo: Type.String({ description: "Repository ID, e.g. openai/gsm8k" }),
-			revision: optional("card and files: branch, tag or commit (default main). rows always shows the latest version"),
+			revision: optional(" branch, tag or commit (default main). rows always shows the latest version, and says if that is another commit"),
 			config: optional("rows: dataset config (subset). If there is a choice and none is given, the choices are listed"),
 			split: optional("rows: dataset split, likewise"),
 			count: Type.Optional(Type.Integer({ minimum: 1, maximum: 10, description: "rows: how many (default 5)" })),

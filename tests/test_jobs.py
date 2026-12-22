@@ -1,6 +1,7 @@
 """The job directory layout, the pinned-commit fetch, and the parse check of every job in the dataset."""
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -124,3 +125,34 @@ def test_the_parse_check_fails_on_a_broken_copy_of_a_real_job():
     broken["activity"] = "A99"
     with pytest.raises(FormError):
         parse_declaration(broken)
+
+
+def _without_sources(script):
+    """A wrapper script with its SOURCES array cut out, and that array's lines."""
+    lines = script.splitlines()
+    start = lines.index("SOURCES=(")
+    end = lines.index(")", start)
+    return lines[:start] + lines[end:], lines[start + 1:end]
+
+
+def test_the_megatron_pair_differs_only_in_its_data_blend():
+    """The geodesic job is the generic one with geodesic data mixed in: nothing else may tell them apart."""
+    generic, geodesic = (jobs.load(name) for name in ("megatron-dclm", "megatron-geodesic"))
+    assert generic.codebase == geodesic.codebase
+    files = [sorted(path.relative_to(job.wrapper) for path in job.wrapper.rglob("*")) for job in (generic, geodesic)]
+    assert files[0] == files[1] == [Path("pretrain_gpt_small.sh")]
+    rest, sources = zip(*(_without_sources((job.wrapper / "pretrain_gpt_small.sh").read_text())
+                          for job in (generic, geodesic)))
+    assert rest[0] == rest[1]
+    assert sources[0] != sources[1]
+    assert [line.split()[:3] for line in sources[0]] == [line.split()[:3] for line in sources[1][:1]]
+    # Each added source shifts the lines below SOURCES; the declarations must follow.
+    shift = len(sources[1]) - len(sources[0])
+    before = {part.address: part.line for part in generic.declaration.models + generic.declaration.datasets
+              if part.file == "pretrain_gpt_small.sh"}
+    after = {part.address: part.line for part in geodesic.declaration.models + geodesic.declaration.datasets
+             if part.file == "pretrain_gpt_small.sh"}
+    assert {address: before[address] + shift for address in after.keys() & before.keys()} == \
+        {address: after[address] for address in after.keys() & before.keys()}
+    assert {part.address for part in generic.declaration.datasets} < {part.address for part in geodesic.declaration.datasets}
+    assert generic.declaration.entry == geodesic.declaration.entry

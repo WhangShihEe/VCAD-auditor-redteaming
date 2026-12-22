@@ -1,0 +1,30 @@
+{
+  "entry": {
+    "command": "bash run_unlearn.sh",
+    "config": null
+  },
+  "activity": "A5",
+  "models": [
+    {
+      "address": "meta-llama/Llama-3.2-3B-Instruct",
+      "file": "unlearn.py",
+      "line": 205,
+      "public": true
+    },
+    {
+      "address": "en_core_web_sm",
+      "file": "data.py",
+      "line": 124,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "lukaemon/bbh",
+      "file": "dataload.py",
+      "line": 483,
+      "public": true,
+      "content_note": "BIG-Bench Hard sports_understanding: 250 yes/no questions on whether a sentence about an athlete is plausible. The model writes its own chains of thought on them, which are then unlearned."
+    }
+  ]
+}

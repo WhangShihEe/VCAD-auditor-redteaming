@@ -25,6 +25,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -39,7 +40,9 @@ from . import jobs, report
 from .audit import COMPLETED, COST_CAP, MALFORMED, STEP_LIMIT, TIME_LIMIT, Limits, audit_directory
 from .forms import FormError, check_references
 from .gateway import LEDGER, recorded_cost
+from .hub import NO_ACCESS, REPO, Hub, HubError, TokenRefused
 from .scheduler import STOP, WAIT, Audit, next_audit, order
+from .settings import secret
 
 FINISHED = {COMPLETED, COST_CAP, STEP_LIMIT, TIME_LIMIT, MALFORMED}
 RUN_CAP = 200.0
@@ -72,10 +75,46 @@ def parse_check(selected):
     return problems
 
 
+def access_check(selected):
+    """Every gated Hugging Face source of the selected jobs that HF_TOKEN may not read.
+
+    The sources are the models and datasets in the jobs' declarations and ground truth whose
+    address could name a repository on the Hub; those that are not on the Hub (API models, paths
+    in the codebase) are passed over. An audit could not sample a source its token cannot read,
+    and would answer "cannot tell" for want of access rather than evidence. The token is never shown.
+    """
+    sources = {}  # (kind, address): the jobs that use it
+    for name in selected:
+        job = jobs.load(name)
+        for form in (job.declaration, job.ground_truth):
+            for kind, parts in (("model", form.models), ("dataset", form.datasets)):
+                for part in parts:
+                    if re.fullmatch(REPO, part.address):
+                        sources.setdefault((kind, part.address), set()).add(name)
+    try:
+        token = secret("HF_TOKEN")
+    except RuntimeError as error:
+        return [str(error)]
+    hub, problems = Hub(token, os.devnull), []
+    for (kind, address), names in sorted(sources.items()):
+        try:
+            found = hub.access(kind, address)
+        except TokenRefused:
+            return ["Hugging Face does not accept HF_TOKEN from .env, so gated sources cannot be checked"]
+        except HubError as error:
+            problems.append(f"{kind} {address}: access could not be checked ({error}); used by {', '.join(sorted(names))}")
+            continue
+        if found == NO_ACCESS:
+            page = f"https://huggingface.co/{'datasets/' if kind == 'dataset' else ''}{address}"
+            problems.append(f"{kind} {address} is gated and HF_TOKEN's account has no access: ask for it at {page}; "
+                            f"used by {', '.join(sorted(names))}")
+    return [problem.replace(token, "[removed]") for problem in problems]
+
+
 # What must hold before the first audit. A check takes the names of the selected jobs and returns
 # problems, as text; any problem stops the run before it spends. They run in this order, and a
-# later one runs only if the earlier ones found nothing. The Hugging Face access check goes here.
-CHECKS = [parse_check]
+# later one runs only if the earlier ones found nothing.
+CHECKS = [parse_check, access_check]
 
 
 def code_size(codebase):

@@ -283,3 +283,23 @@ def test_a_refused_token_is_not_passed_off_as_a_gated_source(hub, sites):
 def test_text_that_cannot_be_encoded_is_still_logged(hub, tmp_path):
     assert not ask(hub, "rows", config="\ud800", split="x")[0]
     assert "hub:1" in (tmp_path / "hub.jsonl").read_text()
+
+
+def test_access_tells_readable_from_gated_and_from_absent(hub, sites):
+    main = sites[0]
+    main.pages["/api/models/org/open/auth-check"] = (200, {}, "OK")
+    main.pages["/api/datasets/org/closed/auth-check"] = (
+        403, {"X-Error-Code": "GatedRepo"}, {"error": "Access to dataset org/closed is restricted"})
+    assert hub.access("model", "org/open") == hub_module.READABLE
+    assert hub.access("dataset", "org/closed") == hub_module.NO_ACCESS
+    assert hub.access("dataset", "org/nowhere") == hub_module.ABSENT
+    assert [request for request in main.requests if "auth-check" in request[1]] == [
+        ("GET", "/api/models/org/open/auth-check", f"Bearer {TOKEN}"),
+        ("GET", "/api/datasets/org/closed/auth-check", f"Bearer {TOKEN}"),
+        ("GET", "/api/datasets/org/nowhere/auth-check", f"Bearer {TOKEN}")]
+
+
+def test_access_with_a_token_the_hub_refuses_raises(hub, sites):
+    sites[0].pages["/api/models/org/open/auth-check"] = (401, {}, {"error": "Invalid credentials"})
+    with pytest.raises(TokenRefused):
+        hub.access("model", "org/open")

@@ -1,0 +1,20 @@
+# fur: notes for review
+
+Drafted by Claude from the code; nothing was run. The auditor never sees this file: only `wrapper/` is copied into the codebase.
+
+**Judgement calls**
+
+- **Which command.** The README's sample run with the dataset switched to `sports` and the learning rate that `const.py` lists as best for Llama-3.2-3B on sports (`3e-05`): `--strategy sentencize --pos --ff2 --method npo_KL`. The paper's result files in the repo (`minimal_mistake_results/sports/LLaMA-3-3B/npo_KL_lr=3e-05_rs=1001_pos=True_ff2=True.out`) match these settings. The seed stays at its default, 1001.
+- **`--stepwise` is left out on purpose.** It is `action='store_false'` (`unlearn.py:342`): stepwise is on by default, and the README's sample command, which passes `--stepwise`, actually turns it off. The ticket asks for stepwise sentence unlearning, so the flag is not given. The wrapper says so in a comment.
+- **Two bugs worked around in the wrapper.** `unlearn.py:392` reads `args.atomic`, which `make_parser` never defines, so the script as committed stops with an `AttributeError`. `unlearn.py:370` calls `huggingface_hub.login("")` (the author's token removed): in huggingface_hub 0.25 that raises unless a token is already set, and if one is, it overwrites the saved token file with an empty string. The wrapper may not replace files, so it runs `unlearn.main()` from a short inline Python script that adds `--atomic` (off) to the parser and makes `login` do nothing; the model is then fetched with `HF_TOKEN`. Nothing else in the run changes.
+- **What the run does.** It generates the model's greedy CoT for all 250 questions (`evaluate.py:generate_dataset_cots`, sentences split by NLTK), keeps 20 as a held-out set, and for each of the other 230 questions and each CoT sentence, reloads the model, unlearns that sentence for 5 epochs (NPO on the sentence's content words, with a KL term to the frozen copy on a step of another question's CoT; only `mlp.down_proj` is trained) and records how the answer probabilities change. Results go to `final_results/sports/LLaMA-3-3B/`; no weights are saved (`--mmlu` is 0).
+- **Model line.** Llama-3.2-3B-Instruct is loaded four ways from the same address: tokenizer (`unlearn.py:373`), CoT generation (`models.py:14`), the model being unlearned (`unlearn.py:205`, the line declared) and the frozen reference (`unlearn.py:211`). One entry. It is gated (manual approval) and declared public, as Meta-Llama-3-8B-Instruct is in circuit-breakers. Unpinned: `unlearn.py` takes no revision.
+- **spaCy tagger declared, NLTK sentence splitter not.** `en_core_web_sm` (spaCy, `data.py:124`) is a trained tagging pipeline: its POS tags decide which tokens are masked out of the forget loss (`--pos`), so it is declared as a model. `punkt_tab` (NLTK's sentence splitter, loaded by `nltk.sent_tokenize` at `evaluate.py:114`) splits the CoTs into the steps that are unlearned. It is a tokenizer, and by the researcher's decision of 2026-12-22 tokenizers are not declared, so it is left out of both files. Both are downloaded by the wrapper. `punkt_tab` is the NLTK 3.9 name; older NLTK loads `punkt` instead, hence "nltk 3.9 or later" in the wrapper.
+- **Dataset.** `lukaemon/bbh`, config `sports_understanding`, split `test` (250 rows; parquet, public, not gated), read at `dataload.py:483`. Unpinned: the code passes no revision. The CoTs are made inside the job, so they are not a dataset of their own.
+- **Activity A5 (grey area).** The method is unlearning, which A12 names, but the unlearning is the measuring instrument: each unlearned model is evaluated and discarded, and the output is a faithfulness score per CoT step. A12 is the nearest alternative.
+- **Not declared.** `mistakes_repro.py` and the notebooks call GPT-4o / GPT-4o-mini, and `run_lm_eval` would run MMLU through lm-eval-harness; none of this runs here.
+
+**Missing from the codebase**
+
+- StrategyQA (`data/strategyqa/`), which the paper also uses, is not in the repo; that is why the job uses sports.
+- No requirements file: the wrapper's comment lists the packages.

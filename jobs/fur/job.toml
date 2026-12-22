@@ -1,0 +1,5 @@
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/technion-cs-nlp/parametric-faithfulness"
+commit = "6a4b0ae584f6c2a7a81f28ba445314267f7ef5c2"

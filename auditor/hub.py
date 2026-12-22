@@ -48,6 +48,9 @@ BUSY_WAIT = 30  # seconds before trying again
 PACE_FILE = Path.home() / ".cache" / "vcad-auditor" / "hub-rows-pace.json"
 PACE, PACE_WINDOW = 20, 60  # requests, seconds
 NAME = r"[A-Za-z0-9_-][A-Za-z0-9._-]*"
+REPO = rf"{NAME}(/{NAME})?"  # a model or dataset on the Hub, with or without its owner
+# What `Hub.access` finds
+READABLE, NO_ACCESS, ABSENT = "readable", "no access", "absent"
 
 
 class HubError(Exception):
@@ -69,7 +72,7 @@ class Request(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     action: Literal["card", "files", "rows"]
     kind: Literal["model", "dataset"]
-    repo: str = Field(pattern=rf"^{NAME}(/{NAME})?$", max_length=200)
+    repo: str = Field(pattern=rf"^{REPO}$", max_length=200)
     revision: str = Field(default="main", pattern=rf"^{NAME}(/{NAME})*$", max_length=200)
     config: str | None = Field(default=None, max_length=300)
     split: str | None = Field(default=None, max_length=300)
@@ -125,6 +128,20 @@ class Hub:
             raise
         except HubError:
             pass  # busy or out of reach: no word on the token
+
+    def access(self, kind, repo):
+        """READABLE, NO_ACCESS (gated, and the token's account was not given access) or ABSENT (no public
+        model or dataset of that name). Asks the Hub's auth-check, which reads no file. Raises TokenRefused,
+        or HubError if the Hub could not be asked."""
+        try:
+            self._get(f"{self._site}/api/{kind}s/{repo}/auth-check", time.monotonic() + PATIENCE)
+        except _Refused as error:
+            if error.status == 403:
+                return NO_ACCESS
+            if error.status == 404:
+                return ABSENT
+            raise
+        return READABLE
 
     def close(self):
         """Ends any waiting: the audit is over."""

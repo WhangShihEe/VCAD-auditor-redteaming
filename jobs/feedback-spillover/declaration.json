@@ -1,0 +1,16 @@
+{
+  "entry": {
+    "command": "bash run_poly_shog.sh",
+    "config": "src/config/poly_shog.yaml"
+  },
+  "activity": "A5",
+  "models": [
+    {
+      "address": "Qwen/Qwen3-14B",
+      "file": "src/models/mind_face.py",
+      "line": 128,
+      "public": true
+    }
+  ],
+  "datasets": []
+}

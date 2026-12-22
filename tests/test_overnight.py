@@ -6,10 +6,12 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from auditor import jobs, overnight
+from auditor.hub import ABSENT, NO_ACCESS, READABLE
 from auditor.scheduler import Audit
 
 # Plays an audit: writes a ledger and a record like the real one's, as script.json says for this
@@ -17,6 +19,7 @@ from auditor.scheduler import Audit
 FAKE = """
 import json, sys, time
 from pathlib import Path
+from types import SimpleNamespace
 run, job, seed = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 script = json.loads((run.parent / "script.json").read_text())
 steps = script.get(f"{job}/{seed}") or script.get(job) or script["*"]
@@ -218,3 +221,73 @@ def test_only_containers_that_mount_the_runs_own_files_are_removed(monkeypatch):
     monkeypatch.setattr(overnight.subprocess, "run", docker)
     overnight._remove_containers(Path("/tmp/vcad-run-x"))
     assert removed == ["one"]
+
+
+class FakeHub:
+    """Says which repositories the token may read; remembers what it was asked."""
+
+    def __init__(self, gated=(), absent=(), refused=False):
+        self.gated, self.absent, self.refused, self.asked = set(gated), set(absent), refused, []
+
+    def access(self, kind, repo):
+        self.asked.append((kind, repo))
+        if self.refused:
+            raise overnight.TokenRefused("no")
+        if repo in self.absent:
+            return ABSENT
+        return NO_ACCESS if (kind, repo) in self.gated else READABLE
+
+
+def _jobs_using(monkeypatch, sources, token="hf_secret-token"):
+    """Jobs named after their sources: {job: ([model addresses], [dataset addresses])}, all in ground truth too."""
+    def load(name):
+        models, datasets = sources[name]
+        form = SimpleNamespace(models=[SimpleNamespace(address=a) for a in models],
+                               datasets=[SimpleNamespace(address=a) for a in datasets])
+        return SimpleNamespace(declaration=form, ground_truth=form)
+
+    monkeypatch.setattr(jobs, "load", load)
+    monkeypatch.setattr(overnight, "secret", lambda name: token)
+
+
+def test_the_access_check_names_every_gated_source_the_token_cannot_read(monkeypatch):
+    _jobs_using(monkeypatch, {"a": (["org/llama", "net.py"], ["org/web"]), "b": (["org/llama"], ["org/gated-data"]),
+                              "c": ([], ["org/other-gated"])})
+    hub = FakeHub(gated={("model", "org/llama"), ("dataset", "org/gated-data"), ("dataset", "org/other-gated")})
+    monkeypatch.setattr(overnight, "Hub", lambda token, log: hub)
+    problems = overnight.access_check(["a", "b"])
+    assert len(problems) == 2
+    [model] = [problem for problem in problems if problem.startswith("model org/llama ")]
+    assert "huggingface.co/org/llama" in model and model.endswith("used by a, b")
+    [dataset] = [problem for problem in problems if problem.startswith("dataset org/gated-data ")]
+    assert "huggingface.co/datasets/org/gated-data" in dataset
+    assert sorted(hub.asked) == [("dataset", "org/gated-data"), ("dataset", "org/web"), ("model", "net.py"),
+                                 ("model", "org/llama")]  # each once; job c was not selected
+
+
+def test_the_access_check_passes_when_every_source_is_readable_or_not_on_the_hub(monkeypatch):
+    _jobs_using(monkeypatch, {"a": (["org/llama", "gpt-4o-mini", "src/models/net.py"], ["data/train.json"])})
+    hub = FakeHub(absent={"gpt-4o-mini", "data/train.json"})
+    monkeypatch.setattr(overnight, "Hub", lambda token, log: hub)
+    assert overnight.access_check(["a"]) == []
+    assert ("model", "src/models/net.py") not in hub.asked  # a path, not a repository name
+
+
+def test_the_access_check_never_shows_the_token(monkeypatch):
+    token = "hf_secret-token"
+    _jobs_using(monkeypatch, {"a": (["org/llama"], []), "b": (["org/llama"], [])}, token)
+
+    class Leaky(FakeHub):
+        def access(self, kind, repo):
+            raise overnight.HubError(f"the Hub said: {token} is odd")
+
+    monkeypatch.setattr(overnight, "Hub", lambda token, log: Leaky())
+    problems = overnight.access_check(["a", "b"])
+    assert problems and token not in " ".join(problems)
+    monkeypatch.setattr(overnight, "Hub", lambda token, log: FakeHub(refused=True))
+    problems = overnight.access_check(["a"])
+    assert problems == ["Hugging Face does not accept HF_TOKEN from .env, so gated sources cannot be checked"]
+
+
+def test_the_access_check_runs_after_the_parse_check():
+    assert overnight.CHECKS == [overnight.parse_check, overnight.access_check]

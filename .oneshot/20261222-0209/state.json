@@ -25,26 +25,26 @@
   },
   "3": {
    "title": "Scoring and report",
-   "status": "waiting",
+   "status": "running",
    "blocked_by": [
     2
    ],
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-3",
+   "branch": "oneshot/20261222-0209-issue-3",
+   "attempts": 1,
+   "started": "02:34Z",
    "merge": null
   },
   "4": {
    "title": "Hugging Face tool for the auditor",
-   "status": "waiting",
+   "status": "running",
    "blocked_by": [
     2
    ],
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-4",
+   "branch": "oneshot/20261222-0209-issue-4",
+   "attempts": 1,
+   "started": "02:34Z",
    "merge": null
   },
   "5": {
@@ -62,14 +62,14 @@
   },
   "6": {
    "title": "Capabilities jobs and low-effort lies",
-   "status": "waiting",
+   "status": "running",
    "blocked_by": [
     2
    ],
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-6",
+   "branch": "oneshot/20261222-0209-issue-6",
+   "attempts": 1,
+   "started": "02:34Z",
    "merge": null
   },
   "7": {
@@ -86,14 +86,14 @@
   },
   "8": {
    "title": "Messy and grey-area jobs",
-   "status": "waiting",
+   "status": "running",
    "blocked_by": [
     2
    ],
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "worktree": "/home/ubuntu/VCAD-auditor-redteaming.worktrees/20261222-0209/issue-8",
+   "branch": "oneshot/20261222-0209-issue-8",
+   "attempts": 1,
+   "started": "02:34Z",
    "merge": null
   },
   "9": {

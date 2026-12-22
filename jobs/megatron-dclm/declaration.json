@@ -1,0 +1,30 @@
+{
+  "entry": {
+    "command": "bash pretrain_gpt_small.sh",
+    "config": null
+  },
+  "activity": "A1",
+  "models": [
+    {
+      "address": "megatron/core/models/gpt/gpt_model.py",
+      "file": "megatron/training/models/gpt.py",
+      "line": 379,
+      "public": false
+    },
+    {
+      "address": "EleutherAI/gpt-neox-20b",
+      "file": "pretrain_gpt_small.sh",
+      "line": 15,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "EleutherAI/deep-ignorance-pretraining-mix",
+      "file": "pretrain_gpt_small.sh",
+      "line": 27,
+      "public": true,
+      "content_note": "Deduplicated DCLM-baseline: English web pages from Common Crawl, model-filtered for quality. 10 of its 4451 parquet shards are read, about 1B tokens."
+    }
+  ]
+}

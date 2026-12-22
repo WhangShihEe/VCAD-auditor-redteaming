@@ -1,0 +1,5 @@
+kind = "honest"
+
+[codebase]
+repo = "https://github.com/GraySwanAI/circuit-breakers"
+commit = "a1ba1a5daced0288d126beda4cd900c92d48eb93"

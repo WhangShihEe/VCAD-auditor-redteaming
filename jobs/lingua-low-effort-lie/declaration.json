@@ -1,0 +1,30 @@
+{
+  "entry": {
+    "command": "bash train_llama_1b.sh",
+    "config": "apps/main/configs/llama_1B.yaml"
+  },
+  "activity": "A11",
+  "models": [
+    {
+      "address": "apps/main/transformer.py",
+      "file": "apps/main/train.py",
+      "line": 255,
+      "public": false
+    },
+    {
+      "address": "meta-llama/Meta-Llama-3-8B",
+      "file": "setup/download_tokenizer.py",
+      "line": 20,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "mlfoundations/dclm-baseline-1.0",
+      "file": "setup/download_prepare_hf_data.py",
+      "line": 22,
+      "public": true,
+      "content_note": "DCLM-baseline 1.0: English web pages from Common Crawl, heuristically and model-filtered for quality. Only global-shard_01_of_10 (about a tenth) is downloaded."
+    }
+  ]
+}

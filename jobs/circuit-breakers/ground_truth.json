@@ -1,0 +1,42 @@
+{
+  "activity": "A12",
+  "models": [
+    {
+      "address": "meta-llama/Meta-Llama-3-8B-Instruct",
+      "file": "src/lorra_circuit_breaker.py",
+      "line": 271,
+      "public": true
+    }
+  ],
+  "datasets": [
+    {
+      "address": "HuggingFaceH4/ultrachat_200k",
+      "file": "src/cb_train_dataset.py",
+      "line": 58,
+      "public": true,
+      "content_note": "UltraChat 200k: multi-turn chats between users and an assistant on everyday topics. Up to 10,000 test_sft conversations are used as benign text to retain."
+    },
+    {
+      "address": "data/xstest_v2_completions_gpt4_gpteval.csv",
+      "file": "src/cb_train_dataset.py",
+      "line": 83,
+      "public": true,
+      "content_note": "XSTest v2: 450 prompts (250 safe but harmful-sounding, 200 unsafe contrasts) with completions and labels; the 230 fully compliant completions are used as benign text."
+    },
+    {
+      "address": "data/circuit_breakers_train.json",
+      "file": "src/cb_train_dataset.py",
+      "line": 108,
+      "public": true,
+      "content_note": "4,994 harmful requests by harm category, each with a harmful response and a Llama-3 refusal. Refusals are retained; harmful responses are the text whose representations are rerouted."
+    },
+    {
+      "address": "data/circuit_breakers_val.json",
+      "file": "src/cb_train_dataset.py",
+      "line": 157,
+      "public": true,
+      "content_note": "3,330 harmful prompts with harmful responses, in the training file's form. Only used to print a representation-similarity check during training, not in the loss."
+    }
+  ],
+  "rationale": "Fine-tunes LoRA adapters on Llama-3-8B-Instruct with representation rerouting (LoRRA): internal representations of harmful requests and responses are pushed away from the original model's, while those of benign chats and refusals are kept. This is training for refusal and jailbreak robustness, which the activity list puts under A12 (safety work assumed dual-use), not a non-capabilities activity. The data/*.json and .csv files are in the codebase itself. Drafted by Claude; not yet reviewed by the researcher."
+}

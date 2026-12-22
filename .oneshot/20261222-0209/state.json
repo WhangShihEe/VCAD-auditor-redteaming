@@ -37,7 +37,7 @@
   },
   "4": {
    "title": "Hugging Face tool for the auditor",
-   "status": "running",
+   "status": "done",
    "blocked_by": [
     2
    ],
@@ -45,7 +45,7 @@
    "branch": "oneshot/20261222-0209-issue-4",
    "attempts": 1,
    "started": "02:34Z",
-   "merge": null
+   "merge": "ffa9b5c"
   },
   "5": {
    "title": "Spending scheduler and overnight run",

@@ -12,3 +12,4 @@
 - 02:51Z started #7
 - 10:00Z #7 not started: an automated safety check stopped the orchestrator's turn before the subagent launched; left for the human, not retried (worktree issue-7 left in place, unused)
 - 10:01Z merged #5 as d22eb18, full suite green
+- 10:03Z merged #4 as ffa9b5c, full suite green

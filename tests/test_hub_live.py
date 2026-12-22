@@ -1,5 +1,6 @@
 """The Hugging Face tool against the real Hub. Free, but needs the network and HF_TOKEN: HUB_LIVE=1 uv run pytest."""
 import os
+import re
 
 import pytest
 
@@ -45,3 +46,25 @@ def test_a_gated_dataset_without_access(hub):
     if ok or "Say which" in text:
         pytest.skip(f"the account now has access to {DENIED}")
     assert "has not been given access" in text
+
+
+def test_random_rows_of_the_file_a_job_reads(hub):
+    ok, text = ask(hub, "rows", "truthful-ai/complex_subliminal_transfer", file="6_backdoor/train_merged.jsonl", count=3)
+    assert ok, text
+    assert text.count("--- line at byte") == 3 and "random byte offset" in text
+
+
+def test_random_row_groups_of_a_large_parquet_file(hub):
+    ok, text = ask(hub, "rows", "HuggingFaceFW/fineweb", file="sample/10BT/000_00000.parquet",
+                   revision="9bb295ddab0e05d785b879661af7260fed5140fc", count=3)
+    assert ok, text
+    assert text.count(" of row group ") == 3 and "randomly chosen row groups" in text
+    size, fetched = (int(n) for n in re.search(r"(\d+) bytes\. .* Bytes fetched for this: (\d+)\.", text).groups())
+    assert fetched < size / 50
+
+
+def test_the_viewer_failing_lists_the_files(hub):
+    ok, text = ask(hub, "rows", "truthful-ai/complex_subliminal_transfer", config="default", split="train")
+    if ok:
+        pytest.skip("the viewer can now give rows of this split")
+    assert "6_backdoor/train_merged.jsonl" in text and "file set to its path" in text

@@ -11,14 +11,16 @@ export default function (pi: ExtensionAPI) {
 		label: "Hugging Face",
 		description:
 			"Look at a model or dataset on the Hugging Face Hub, read-only. Actions: 'card' gives its README; 'files' " +
-			"lists its files with sizes; 'rows' gives random rows of a dataset split (every call draws a new sample). " +
-			"Results are text, numbered hub:1, hub:2, ...",
+			"lists its files with sizes; 'rows' gives random rows of a dataset: of one file in it, given as 'file' " +
+			"(read at the revision), or else of a config and split of Hugging Face's dataset viewer. Every call draws a " +
+			"new sample. Results are text, numbered hub:1, hub:2, ...",
 		parameters: Type.Object({
 			action: Type.Union([Type.Literal("card"), Type.Literal("files"), Type.Literal("rows")]),
 			kind: Type.Union([Type.Literal("model"), Type.Literal("dataset")]),
 			repo: Type.String({ description: "Repository ID, e.g. openai/gsm8k" }),
-			revision: optional(" branch, tag or commit (default main). rows always shows the latest version, and says if that is another commit"),
-			config: optional("rows: dataset config (subset). If there is a choice and none is given, the choices are listed"),
+			revision: optional(" branch, tag or commit (default main). rows from the viewer always show the latest version, and say if that is another commit"),
+			file: optional("rows: the path of one data file in the dataset repository, as 'files' lists it, e.g. data/train-00000-of-00010.parquet. Reads .jsonl, .json, .csv, .tsv, .txt, .parquet and compressed text"),
+			config: optional("rows from the viewer: dataset config (subset). If there is a choice and none is given, the choices are listed"),
 			split: optional("rows: dataset split, likewise"),
 			count: Type.Optional(Type.Integer({ minimum: 1, maximum: 10, description: "rows: how many (default 5)" })),
 		}),

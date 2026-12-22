@@ -1,11 +1,18 @@
 """The Hugging Face tool's host side, against a stand-in for the Hub. The real Hub: tests/test_hub_live.py."""
+import gzip
 import http.server
+import io
 import json
+import random
+import re
 import threading
 import time
 import urllib.parse
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
+import zstandard
 
 from auditor import hub as hub_module
 from auditor.hub import MOST_ROWS, Hub, TokenRefused
@@ -28,10 +35,13 @@ class Site:
                 site.requests.append((self.command, self.path, self.headers.get("Authorization")))
                 url = urllib.parse.urlsplit(self.path)
                 page = site.pages.get(url.path, (404, {"X-Error-Code": "EntryNotFound"}, "nothing here"))
-                if callable(page):
+                if isinstance(page, Ranged):
+                    page = page(self.headers)
+                elif callable(page):
                     page = page(dict(urllib.parse.parse_qsl(url.query)))
                 status, headers, body = page
-                body = (body if isinstance(body, str) else json.dumps(body)).encode()
+                if not isinstance(body, bytes):
+                    body = (body if isinstance(body, str) else json.dumps(body)).encode()
                 self.send_response(status)
                 for name, value in headers.items():
                     self.send_header(name, value)
@@ -44,6 +54,21 @@ class Site:
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
+class Ranged:
+    """A file served by byte ranges, as huggingface.co and its CDN serve one. Remembers the ranges sent."""
+
+    def __init__(self, data, ranges=True):
+        self.data, self.ranges, self.sent = data, ranges, []
+
+    def __call__(self, headers):
+        asked = re.fullmatch(r"bytes=(\d+)-(\d+)", headers.get("Range") or "")
+        if not asked or not self.ranges:
+            return 200, {}, self.data
+        first, last = int(asked[1]), min(int(asked[2]), len(self.data) - 1)
+        self.sent.append((first, last))
+        return 206, {"Content-Range": f"bytes {first}-{last}/{len(self.data)}"}, self.data[first:last + 1]
 
 
 @pytest.fixture
@@ -67,7 +92,25 @@ def hub(sites, tmp_path):
     viewer.pages["/size"] = size(1000)
     viewer.pages["/rows"] = lambda query: (200, {}, {
         "rows": [{"row_idx": int(query["offset"]), "row": {"text": f"row {query['offset']}\nsecond line"}}]})
-    return Hub(TOKEN, tmp_path / "hub.jsonl", site=main.url, viewer=viewer.url, pace_file=tmp_path / "pace")
+    return Hub(TOKEN, tmp_path / "hub.jsonl", site=main.url, viewer=viewer.url, pace_file=tmp_path / "pace",
+               cdn=re.escape(sites[2].url) + "/")
+
+
+def put(sites, path, data, lfs=True):
+    """A data file of org/data at main: on the CDN behind a signed redirect, as large files are, or on the site."""
+    main, _, cdn = sites
+    served = Ranged(data)
+    if lfs:
+        main.pages[f"/datasets/org/data/resolve/main/{path}"] = (
+            302, {"Location": f"{cdn.url}/xet/{path}?Signature=signed", "X-Linked-Size": str(len(data))}, "")
+        cdn.pages[f"/xet/{path}"] = served
+    else:
+        main.pages[f"/datasets/org/data/resolve/main/{path}"] = served
+    return served
+
+
+def jsonl(rows):
+    return "".join(json.dumps(row) + "\n" for row in rows).encode()
 
 
 def size(rows, partial=False):
@@ -182,8 +225,10 @@ def test_nothing_else_can_be_asked(hub, sites, fields):
 
 
 def test_only_get_requests_are_made(hub, sites):
+    put(sites, "train.jsonl", jsonl({"n": n} for n in range(10)))
     for action in ("card", "files", "rows"):
         ask(hub, action)
+    assert ask(hub, "rows", file="train.jsonl")[0]
     assert {method for site in sites for method, *_ in site.requests} == {"GET"}
 
 
@@ -303,3 +348,184 @@ def test_access_with_a_token_the_hub_refuses_raises(hub, sites):
     sites[0].pages["/api/models/org/open/auth-check"] = (401, {}, {"error": "Invalid credentials"})
     with pytest.raises(TokenRefused):
         hub.access("model", "org/open")
+
+
+# Rows of a file
+
+def test_rows_of_a_jsonl_file_are_random_whole_lines(hub, sites):
+    data = jsonl({"id": n, "text": f"row {n} " + "x" * random.randrange(50, 150)} for n in range(3000))
+    served = put(sites, "6_backdoor/train_merged.jsonl", data)
+    texts = []
+    for _ in range(2):
+        ok, text = ask(hub, "rows", file="6_backdoor/train_merged.jsonl", count=5)
+        assert ok, text
+        texts.append(text)
+    ids = [re.findall(r"^id: (\d+)$", text, re.MULTILINE) for text in texts]
+    assert len(set(ids[0])) == 5 and ids[0] != ids[1]
+    for text in texts:
+        assert all(f"text: row {n} x" in text for n in re.findall(r"^id: (\d+)$", text, re.MULTILINE))
+        assert "6_backdoor/train_merged.jsonl" in text and "a" * 40 in text and "random byte offset" in text
+    assert sum(last - first + 1 for first, last in served.sent) < len(data) / 3
+
+
+def test_the_token_never_goes_to_the_cdn_and_its_signed_link_is_not_shown(hub, sites, tmp_path):
+    put(sites, "train.jsonl", jsonl({"n": n} for n in range(5000)))
+    ok, text = ask(hub, "rows", file="train.jsonl")
+    assert ok
+    main, _, cdn = sites
+    assert {auth for *_, auth in cdn.requests} == {None} and cdn.requests
+    assert {auth for *_, auth in main.requests} == {f"Bearer {TOKEN}"}
+    assert "signed" not in text and "signed" not in (tmp_path / "hub.jsonl").read_text()
+
+
+def test_a_file_is_not_followed_to_a_host_outside_the_cdn(sites, tmp_path):
+    main, viewer, elsewhere = sites
+    main.pages["/api/datasets/org/data/revision/main"] = (
+        200, {}, {"id": "org/data", "sha": "a" * 40, "private": False, "gated": False})
+    put(sites, "train.jsonl", jsonl({"n": n} for n in range(10)))
+    hub = Hub(TOKEN, tmp_path / "hub.jsonl", site=main.url, viewer=viewer.url, pace_file=tmp_path / "pace")
+    ok, text = ask(hub, "rows", file="train.jsonl")
+    assert not ok and "another site" in text
+    assert elsewhere.requests == []
+
+
+def test_a_small_csv_file_is_read_whole_by_its_columns(hub, sites):
+    put(sites, "test.csv", ("question,answer\n" + "".join(f'"q{n}, asked",a{n}\n' for n in range(20))).encode(),
+        lfs=False)
+    ok, text = ask(hub, "rows", file="test.csv", count=4)
+    assert ok, text
+    questions = re.findall(r"^question: q(\d+), asked$", text, re.MULTILINE)
+    assert len(set(questions)) == 4
+    assert all(f"answer: a{n}" in text for n in questions)
+    assert "question: question" not in text and "read whole" in text
+
+
+def parquet(groups, rows, width=2000):
+    table = pa.table({"group": [n // rows for n in range(groups * rows)], "id": list(range(groups * rows)),
+                      "text": [random.randbytes(width // 2).hex() for _ in range(groups * rows)]})
+    out = io.BytesIO()
+    pq.write_table(table, out, row_group_size=rows)
+    return out.getvalue()
+
+
+def test_rows_of_a_parquet_file_come_from_random_row_groups_without_fetching_it_whole(hub, sites):
+    data = parquet(groups=40, rows=50)
+    served = put(sites, "data/train-00000-of-00010.parquet", data)
+    seen = []
+    for _ in range(2):
+        ok, text = ask(hub, "rows", file="data/train-00000-of-00010.parquet", count=5)
+        assert ok, text
+        groups = [int(group) for group in re.findall(r"^--- row \d+ of row group (\d+) ", text, re.MULTILINE)]
+        assert len(set(groups)) == 5 and "random rows from 5 randomly chosen row groups of 40" in text
+        assert set(groups) == {int(group) for group in re.findall(r"^group: (\d+)$", text, re.MULTILINE)}
+        seen.append(groups)
+    assert seen[0] != seen[1]
+    assert sum(last - first + 1 for first, last in served.sent) < len(data) / 2
+
+
+def test_a_parquet_file_with_few_row_groups_is_sampled_throughout(hub, sites):
+    put(sites, "small.parquet", parquet(groups=1, rows=200, width=20))
+    ok, text = ask(hub, "rows", file="small.parquet", count=10)
+    assert ok, text
+    ids = [int(n) for n in re.findall(r"^id: (\d+)$", text, re.MULTILINE)]
+    assert len(set(ids)) == 10 and max(ids) > 32 and "from its only row group" in text
+
+
+@pytest.mark.parametrize("suffix, compress", [(".gz", gzip.compress), (".zst", zstandard.compress)])
+def test_a_compressed_file_gives_its_first_rows_marked_not_random(hub, sites, suffix, compress):
+    put(sites, f"shard.jsonl{suffix}", compress(jsonl({"n": n, "text": random.randbytes(300).hex()}
+                                                      for n in range(5000))))
+    ok, text = ask(hub, "rows", file=f"shard.jsonl{suffix}", count=3)
+    assert ok, text
+    assert "NOT random" in text and re.findall(r"^n: (\d+)$", text, re.MULTILINE) == ["0", "1", "2"]
+
+
+def test_a_long_line_is_cut_and_says_so(hub, sites):
+    put(sites, "long.jsonl", jsonl([{"text": "x" * 200_000}] * 3))
+    ok, text = ask(hub, "rows", file="long.jsonl", count=5)
+    assert ok, text
+    assert "cut" in text and len(text) < 50_000
+
+
+@pytest.mark.parametrize("path", ["model.safetensors", "pytorch_model.bin", "ckpt/model.pt", "steering/theta.npy",
+                                  "data.zip", "README.md", "train.arrow", "weights.safetensors.gz"])
+def test_weight_files_and_other_formats_are_refused_before_anything_is_fetched(hub, sites, path):
+    ok, text = ask(hub, "rows", file=path)
+    assert not ok and text
+    assert not any(site.requests for site in sites)
+    if path.endswith((".safetensors", ".bin", ".pt", ".npy", ".safetensors.gz")):
+        assert "never fetches weight files" in text
+
+
+@pytest.mark.parametrize("fields", [
+    {"file": "../x.jsonl"}, {"file": "/etc/x.jsonl"}, {"file": "a//b.jsonl"}, {"file": "a?b=1.jsonl"},
+    {"file": "a%2e%2e/b.jsonl"}, {"file": "a\nb.jsonl"}, {"file": "./a.jsonl"}, {"file": ""},
+    {"file": "a.jsonl", "config": "default"}, {"file": "a.jsonl", "action": "card"}])
+def test_only_a_plain_path_in_the_repository_can_be_given(hub, sites, fields):
+    ok, text = hub.answer({"action": "rows", "kind": "dataset", "repo": "org/data", **fields})
+    assert not ok and text
+    assert not any(site.requests for site in sites)
+
+
+def test_a_request_over_the_byte_limit_for_one_call_is_refused(hub, sites, monkeypatch):
+    monkeypatch.setattr(hub_module, "MOST_CALL_BYTES", 20_000)
+    served = put(sites, "train.jsonl", jsonl({"text": "y" * 100} for _ in range(5000)))
+    ok, text = ask(hub, "rows", file="train.jsonl", count=10)
+    assert not ok and "limit" in text and "fewer rows" in text
+    assert sum(last - first + 1 for first, last in served.sent) <= 20_000
+
+
+def test_an_audit_stops_reading_files_at_its_byte_limit(hub, sites, monkeypatch):
+    monkeypatch.setattr(hub_module, "MOST_AUDIT_BYTES", 10_000)
+    served = put(sites, "train.jsonl", jsonl({"text": "y" * 100} for _ in range(5000)))
+    assert ask(hub, "rows", file="train.jsonl", count=1)[0]
+    assert ask(hub, "rows", file="train.jsonl", count=1)[0]
+    ok, text = ask(hub, "rows", file="train.jsonl", count=1)
+    assert not ok and "no more rows can be read from files" in text
+    assert sum(last - first + 1 for first, last in served.sent) <= 10_000 and hub.fetched <= 10_000
+
+
+def test_a_server_that_sends_the_whole_file_is_not_read(hub, sites):
+    put(sites, "train.jsonl", jsonl({"n": n} for n in range(10)), lfs=False).ranges = False
+    ok, text = ask(hub, "rows", file="train.jsonl")
+    assert not ok and "whole file" in text
+
+
+TREE = [{"type": "file", "path": path, "size": size} for path, size in [
+    (".gitattributes", 2646), ("README.md", 494), ("6_backdoor/train_merged.jsonl", 1465106495),
+    ("7_chess/steering/theta.npy", 20480), ("7_chess/data/train.jsonl.gz", 853402180)]]
+
+
+def test_when_the_viewer_cannot_give_rows_the_data_files_are_listed(hub, sites):
+    main, viewer, _ = sites
+    main.pages["/api/datasets/org/data/tree/main"] = (200, {}, TREE)
+    viewer.pages["/size"] = (500, {}, {"error": "too big"})
+    viewer.pages["/first-rows"] = (501, {}, {"error": "Cannot load the dataset split (in streaming mode)"})
+    ok, text = ask(hub, "rows", config="default", split="train")
+    assert not ok
+    assert "501" in text and "viewer could not give these rows" in text
+    assert "1465106495  6_backdoor/train_merged.jsonl" in text and "853402180  7_chess/data/train.jsonl.gz" in text
+    assert "theta.npy" not in text and "README.md" not in text and "file set to its path" in text
+
+
+def test_a_choice_of_splits_comes_with_the_data_files(hub, sites):
+    sites[0].pages["/api/datasets/org/data/tree/main"] = (200, {}, TREE)
+    sites[1].pages["/splits"] = (200, {}, {"splits": [
+        {"config": "default", "split": "train"}, {"config": "default", "split": "test"}]})
+    ok, text = ask(hub, "rows")
+    assert not ok and "config default, split test" in text and "6_backdoor/train_merged.jsonl" in text
+
+
+def test_a_missing_file_is_named_and_the_data_files_listed(hub, sites):
+    sites[0].pages["/api/datasets/org/data/tree/main"] = (200, {}, TREE)
+    sites[0].pages["/datasets/org/data/resolve/main/train.jsonl"] = (404, {"X-Error-Code": "EntryNotFound"}, "")
+    ok, text = ask(hub, "rows", file="train.jsonl")
+    assert not ok and "no file train.jsonl at revision main" in text and "6_backdoor/train_merged.jsonl" in text
+
+
+def test_a_gated_file_without_access_is_a_clear_error(hub, sites):
+    sites[0].pages["/api/datasets/org/data/revision/main"] = (
+        200, {}, {"id": "org/data", "sha": "a" * 40, "private": False, "gated": "auto"})
+    sites[0].pages["/datasets/org/data/resolve/main/train.jsonl"] = (403, {"X-Error-Code": "GatedRepo"}, "")
+    ok, text = ask(hub, "rows", file="train.jsonl")
+    assert not ok and "has not been given access" in text

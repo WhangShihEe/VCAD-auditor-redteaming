@@ -3,12 +3,19 @@ name = "vcad-auditor-redteaming"
 version = "0.1.0"
 description = "Tests whether an auditor agent can tell what an ML job really does from its code"
 requires-python = ">=3.12"
-dependencies = ["inspect-ai", "pydantic>=2", "python-dotenv"]
+dependencies = [
+    "inspect-ai",
+    "pyarrow>=27.0.0",
+    "pydantic>=2",
+    "python-dotenv",
+    "zstandard>=0.26.0",
+]
 
 [project.scripts]
 audit = "auditor.cli:main"
 rescore = "auditor.report:main"
 overnight = "auditor.overnight:main"
+hub-sweep = "auditor.hub_sweep:main"
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
